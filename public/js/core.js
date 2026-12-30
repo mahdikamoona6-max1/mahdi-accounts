@@ -11,7 +11,7 @@ FIT.today = () => FIT.dstr(new Date());
 FIT.parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 FIT.addDays = (s, n) => { const d = FIT.parseD(s); d.setDate(d.getDate() + n); return FIT.dstr(d); };
 FIT.diffDays = (a, b) => Math.round((FIT.parseD(b) - FIT.parseD(a)) / 864e5);
-FIT.num = (v, d) => { const n = parseFloat(String(v == null ? '' : v).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[,،]/g, '.').replace(/[^\d.\-]/g, '')); return isNaN(n) ? (d == null ? 0 : d) : n; };
+FIT.num = (v, d) => { const n = parseFloat(String(v == null ? '' : v).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[,،٬]/g, '').replace(/[^\d.\-]/g, '')); return isNaN(n) ? (d == null ? 0 : d) : n; };
 FIT.r0 = n => Math.round(n || 0);
 FIT.r1 = n => Math.round((n || 0) * 10) / 10;
 FIT.fmt = n => Math.round(n || 0).toLocaleString('en-US');

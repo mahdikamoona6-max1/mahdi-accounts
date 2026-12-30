@@ -21,7 +21,9 @@ function pickImage() {
 }
 const amtField = (id, val, label) => `<div class="field"><label>${label}</label><div class="row" style="gap:8px"><input class="inp n amt" id="${id}" inputmode="decimal" placeholder="0" value="${val ? esc(val) : ''}" autocomplete="off"><button class="btn sm" type="button" data-k3="${id}" aria-label="ثلاث اصفار">+٠٠٠</button></div><div class="mut xs" id="${id}h" style="margin-top:4px;min-height:1.2em"></div></div>`;
 function bindAmt(sh) {
-  F.$$('input.amt', sh).forEach(i => { const h = $('#' + i.id + 'h', sh), up = () => { const n = num(i.value); h.textContent = n ? fmt(n) + ' دينار' : ''; }; i.addEventListener('input', up); up(); });
+  F.$$('input.amt', sh).forEach(i => { const h = $('#' + i.id + 'h', sh), up = () => { const n = num(i.value); h.textContent = n ? fmt(n) + ' دينار' : ''; };
+    const fm = () => { const raw = i.value, pos = i.selectionStart == null ? raw.length : i.selectionStart; const norm = raw.replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)); const before = norm.slice(0, pos).replace(/[^\d.]/g, '').length; let c = norm.replace(/[^\d.]/g, ''); const dot = c.indexOf('.'); if (dot >= 0) c = c.slice(0, dot + 1) + c.slice(dot + 1).replace(/\./g, ''); const [ip, dp] = c.split('.'); let out = (ip || '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ','); if (dp !== undefined) out += '.' + dp; if (out === raw) return; i.value = out; let k = 0, np = 0; while (np < out.length && k < before) { if (/[\d.]/.test(out[np])) k++; np++; } try { i.setSelectionRange(np, np); } catch (e) { } };
+    i.addEventListener('input', () => { fm(); up(); }); fm(); up(); });
   F.$$('[data-k3]', sh).forEach(b => b.onclick = () => { const i = $('#' + b.dataset.k3, sh); i.value = (i.value || '1') + '000'; i.dispatchEvent(new Event('input')); i.focus(); });
 }
 const dateField = (id, val, o) => { o = o || {}; const t = F.today(); return `<div class="field"><label>${o.label || 'التاريخ'}</label>${o.chips === false ? '' : `<div class="chips" style="margin-bottom:8px">${[[0, 'اليوم'], [1, 'أمس'], [2, 'قبل يومين']].map(c => `<button type="button" class="pill ${val === F.addDays(t, -c[0]) ? 'on' : ''}" data-dc="${id}|${c[0]}">${c[1]}</button>`).join('')}</div>`}<input class="inp n dmy" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" dir="ltr" autocomplete="off" id="${id}" value="${val || ''}" ${o.future ? '' : `data-max="${t}"`}></div>`; };
@@ -149,7 +151,7 @@ F.openItem = (kind, it) => {
     const per = m > 0 ? m : (t && n ? Math.round(t / n) : 0), lastAmt = t && n ? t - per * (n - 1) : 0, bad = n >= 1 && m > 0 && t > 0 && lastAmt <= 0;
     const sd = $('#it5', sh).value;
     $('#itP', sh).innerHTML = n >= 1 && sd ? (() => { const pick = n <= 4 ? [...Array(n).keys()] : [0, 1, 2, n - 1]; return pick.map((i, k) => (k === 3 && n > 4 ? '… ' : '') + `<b>${i + 1}</b>: ${F.dmy(F.dueDate(sd, i))}${t && per ? ' (' + fmt(i === n - 1 ? Math.max(0, lastAmt) : per) + ')' : ''}`).join(' · '); })() : '';
-    $('#it4h', sh).textContent = n < 1 ? 'بدون تقسيم: دفعة وحدة أو دفعات حرة' : bad ? 'القسط الشهري كبير: مجموع الأقساط قبل الأخير يوصل أو يزيد على الكلي' : t && n ? (m > 0 ? `الأقساط 1–${n - 1}: ${fmt(per)} · الأخير: ${fmt(lastAmt)} د.ع` : `القسط الشهري ≈ ${fmt(t / n)} د.ع`) : '';
+    $('#it4h', sh).textContent = n < 1 ? 'بدون تقسيم: دفعة وحدة أو دفعات حرة' : bad ? 'القسط الشهري كبير: مجموع الأقساط قبل الأخير يوصل أو يزيد على الكلي' : t && n ? (m > 0 ? (n === 1 ? `دفعة وحدة: ${fmt(t)} د.ع` : `الأقساط 1–${n - 1}: ${fmt(per)} · الأخير: ${fmt(lastAmt)} د.ع`) : `القسط الشهري ≈ ${fmt(t / n)} د.ع`) : '';
   };
   F.$$('[data-mc]', sh).forEach(b => b.onclick = () => { $('#it4', sh).value = b.dataset.mc; upd(); });
   F.$$('[data-st]', sh).forEach(b => b.onclick = () => { $('#it4', sh).value = Math.max(0, Math.min(240, Math.round(num($('#it4', sh).value)) + parseInt(b.dataset.st, 10))); upd(); });
