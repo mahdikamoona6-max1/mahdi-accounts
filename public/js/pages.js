@@ -102,11 +102,12 @@ F.pages.item = {
       <div class="rings" style="grid-template-columns:110px 1fr;margin:14px 0;text-align:start;align-items:center"><div class="ringw" style="max-width:100px"><div style="display:contents">${F.ring(pct / 100, { color: rem <= 0 ? '#34d399' : kd.col })}</div><div class="t"><b class="num">${Math.round(pct)}%</b><span>${isR ? 'مستلم' : 'مسدد'}</span></div></div>
         <div><div class="kv"><span class="mut">${isR ? 'المبلغ الكلي' : 'الدين الكلي'}</span><b>${M(it.total)}</b></div><div class="kv"><span class="mut">${isR ? 'المستلم' : 'المسدد'}</span><b class="okc">${M(paid)}</b></div><div class="kv"><span class="mut">المتبقي</span><b class="${rem > 0 ? (isR ? 'ambc' : 'badc') : 'okc'}">${M(rem)}</b></div></div></div>
       ${s ? `<div class="kv"><span class="mut">القسط الشهري</span><b>${M(s[0].amt)} × ${s.length} شهر</b></div>` : ''}
+      ${nd && s && rem > 0 ? `<div class="kv"><span class="mut">متبقي من قسط الشهر ${nd.n}</span><b class="ambc">${M(nd.amt)}</b></div>` : ''}
       ${nd && rem > 0 ? `<div class="kv"><span class="mut">الموعد القادم</span><b class="${nd.due < F.today() ? 'badc' : ''}">${F.dateShort(nd.due)} · ${dueTxt(nd.due)}</b></div>` : ''}
       ${it.date ? `<div class="kv"><span class="mut">تاريخ الإضافة</span><span>${F.dateShort(it.date)}</span></div>` : ''}
       ${it.note ? `<div class="kv"><span class="mut">ملاحظات</span><span style="text-align:start;max-width:65%">${esc(it.note)}</span></div>` : ''}
       ${it.img ? `<div style="margin-top:10px"><img src="${esc(it.img)}" class="thumb" data-zoom="1" alt="صورة"></div>` : ''}
-      <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">${rem > 0 ? `<button class="btn pri grow" data-a="pay">${kd.pay}</button>` : ''}${nd && s && rem > 0 ? `<button class="btn grow" data-a="payn">${isR ? 'استلام' : 'تسديد'} القسط (${M(Math.min(nd.amt, rem))})</button>` : ''}<button class="btn sm" data-a="ai">🤖 حلّل</button></div></div>
+      <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">${rem > 0 ? `<button class="btn pri grow" data-a="pay">${kd.pay}</button>` : ''}${nd && s && rem > 0 ? `<button class="btn grow" data-a="payn">${isR ? 'استلام' : 'تسديد'} القسط كامل (${M(Math.min(nd.amt, rem))})</button><button class="btn grow" data-a="payp">${isR ? 'استلام' : 'تسديد'} جزئي</button>` : ''}<button class="btn sm" data-a="ai">🤖 حلّل</button></div></div>
     ${sRows ? `<div class="card"><h3>جدول الأشهر <small>${s.filter(r => r.st === 'paid').length} من ${s.length} مسدد</small></h3>${sRows.map(r => `<div class="srow ${r.st}"><div class="sic">${stI[r.st]}</div><div class="grow"><b>الشهر ${r.i}</b> <span class="mut sm">· ${F.dateShort(r.due)} ${F.parseD(r.due).getFullYear()}</span><div class="xs mut">${r.st === 'paid' ? 'مسدد بالكامل' : r.st === 'part' ? 'مسدد جزئياً ' + fmt(r.paid) + ' · متبقي ' + fmt(r.rem) : r.st === 'late' ? 'متأخر ' + (-F.diffDays(F.today(), r.due)) + ' يوم' + (r.paid ? ' · متبقي ' + fmt(r.rem) : '') : dueTxt(r.due)}</div></div><b>${M(r.amt)}</b></div>`).join('')}</div>` : ''}
     <div class="card"><h3>${isR ? 'سجل الاستلام' : 'سجل التسديدات'} <small>${pays.length}</small></h3>${pays.map(p => `<button class="fcard" style="width:100%;text-align:start" data-pay="${esc(p.id)}"><div class="ic2" style="background:#166534">✓</div><div class="grow"><b>${F.dateLong(p.d)}</b><div class="xs mut">${esc(p.note || '')}</div></div><b>${M(p.amt)}</b></button>`).join('') || '<div class="empty sm">ماكو دفعات بعد</div>'}</div>`;
   },
@@ -119,6 +120,7 @@ F.pages.item = {
       const act = a.dataset.a;
       if (act === 'edit') F.openItem(it.kind, it);
       else if (act === 'pay') F.openPay(it.id);
+      else if (act === 'payp') F.openPay(it.id, null, '');
       else if (act === 'payn') { const nd = F.nextDue(it); F.openPay(it.id, null, Math.min(nd.amt, F.remain(it))); }
       else if (act === 'ai') F.openAI(it.kind, it.id);
       else if (act === 'del') F.confirm(`حذف "${it.title}" نهائياً مع كل دفعاته؟`, 'حذف', true).then(ok => { if (ok) { F.removeItem(it.id); F.toast('انحذف'); F.go('debts'); } });

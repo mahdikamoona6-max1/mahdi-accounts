@@ -141,7 +141,8 @@ F.openItem = (kind, it) => {
     ${it ? '' : `<label class="chkrow"><input type="checkbox" id="it9"> <span>${isR ? 'اخصم المبلغ من المخزن (أعطيته من المخزن)' : 'أضف المبلغ للمخزن (استلمته نقداً)'}</span></label>`}
     <div class="grid2" style="margin-top:10px"><button class="btn pri" id="its">حفظ</button><button class="btn" id="itc">إلغاء</button></div>`);
   bindAmt(sh); bindDate(sh); drawPhoto(sh, st, null);
-  const upd = () => {
+  const upd = (ev) => {
+    { const t0 = num($('#it3', sh).value), m0 = num($('#it3m', sh).value), id = ev && ev.target && ev.target.id; if ((id === 'it3' || id === 'it3m') && t0 > 0 && m0 > 0) $('#it4', sh).value = Math.min(240, Math.max(1, Math.ceil(t0 / m0 - 1e-9))); }
     const n = Math.max(0, Math.round(num($('#it4', sh).value))), t = num($('#it3', sh).value), m = num($('#it3m', sh).value);
     $('#itM', sh).classList.toggle('hide', n < 1); $('#itS', sh).classList.toggle('hide', n < 1); $('#itD', sh).classList.toggle('hide', n >= 1);
     F.$$('[data-mc]', sh).forEach(b => b.classList.toggle('on', parseInt(b.dataset.mc, 10) === n));
@@ -169,6 +170,7 @@ F.openPay = (itemId, payId, pre) => {
   const it = F.findItem(itemId); if (!it) return; const kd = K[it.kind], isR = it.kind === 'recv', p = payId ? (it.pays || []).find(x => x.id === payId) : null;
   const room = F.remain(it) + (p ? p.amt : 0), nd = F.nextDue(it);
   const sh = F.sheet(`<h2>${p ? 'تعديل دفعة' : kd.pay}: ${esc(it.title)}</h2><div class="kv"><span class="mut">المتبقي</span><b>${M(room)} د.ع</b></div>
+    ${nd && !p && F.sched(it) ? `<div class="kv"><span class="mut">متبقي من قسط الشهر ${nd.n} (${F.dmy(nd.due)})</span><b class="ambc">${M(Math.min(nd.amt, room))} د.ع</b></div>` : ''}
     ${amtField('pa', (p && p.amt) || pre || '', isR ? 'المبلغ المستلم' : 'مبلغ التسديد')}
     <div class="row" style="gap:8px;margin:-6px 0 12px;flex-wrap:wrap"><button type="button" class="btn sm" id="pfull">كامل المتبقي (${fmt(room)})</button>${nd && !p && F.sched(it) ? `<button type="button" class="btn sm" id="pnext">القسط (${fmt(Math.min(nd.amt, room))})</button>` : ''}</div>
     ${dateField('pd', (p && p.d) || F.today(), { label: 'تاريخ ' + (isR ? 'الاستلام' : 'التسديد') })}
@@ -181,7 +183,8 @@ F.openPay = (itemId, payId, pre) => {
   $('#ps', sh).onclick = () => {
     const amt = num($('#pa', sh).value); if (!(amt > 0)) return F.toast('اكتب المبلغ'); if (amt > room + 0.5) return F.toast('المبلغ أكبر من المتبقي (' + fmt(room) + ')'); const d = $('#pd', sh).value; if (!d) return F.toast('اختر التاريخ');
     const cur = F.findItem(itemId), pays = (cur.pays || []).filter(x => !p || x.id !== p.id); pays.push({ id: (p && p.id) || F.uid(), d, amt, note: $('#pn', sh).value.trim(), at: (p && p.at) || Date.now() });
-    F.upsertItem(cur.kind, Object.assign({}, cur, { pays })); F.closeSheet(); F.toast(p ? 'تم التعديل' : (isR ? 'تم الاستلام ✓' : 'تم التسديد ✓') + (d !== F.today() ? ' بتاريخ ' + F.dateShort(d) : ''));
+    F.upsertItem(cur.kind, Object.assign({}, cur, { pays })); F.closeSheet(); const c2 = F.findItem(itemId), nd2 = c2 && F.sched(c2) ? F.nextDue(c2) : null, left = nd && !p && nd2 && nd2.n === nd.n && nd2.amt > 0.5 ? ' · متبقي من قسط الشهر ' + nd2.n + ': ' + fmt(nd2.amt) : '';
+    F.toast(p ? 'تم التعديل' : (isR ? 'تم الاستلام ✓' : 'تم التسديد ✓') + (d !== F.today() ? ' بتاريخ ' + F.dateShort(d) : '') + left);
   };
   const c = $('#pc', sh); if (c) c.onclick = () => F.closeSheet();
   const dl = $('#pdel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذه الدفعة؟', 'حذف', true)) { const cur = F.findItem(itemId); F.upsertItem(cur.kind, Object.assign({}, cur, { pays: (cur.pays || []).filter(x => x.id !== p.id) })); F.toast('انحذفت'); } };
