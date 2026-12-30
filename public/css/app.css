@@ -182,3 +182,13 @@ input[type=date].inp{direction:ltr;min-height:50px}
 .exptile .ei{font-size:1.5rem!important}.exptile .et2{font-size:1.25rem!important}
 .exptile .et-top{padding:10px 6px 8px!important;gap:3px!important}.exptile .et-rcv{padding:8px 6px 10px!important;gap:3px!important}
 .exptile .et3{font-size:1rem!important}
+/* الدين والقسط جنب بعض */
+.pair2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;align-items:start}
+.pair2>.card{margin:0!important;padding:12px 10px!important;min-width:0}
+.pair2>.card>.row.spread{flex-direction:column;align-items:flex-start;gap:6px}
+.pair2>.card>.row.spread>div{text-align:start!important}
+.pair2>.card>.row.spread b{font-size:1.05rem!important}
+.pair2 .row.spread.xs{flex-direction:column;align-items:flex-start;gap:2px}
+.pair2 .btn{flex:1 1 100%!important;padding-inline:6px}
+.pair2 .xs,.pair2 .sm{font-size:.72rem}
+.pair2 .btn{flex:1 1 100%!important}.pair2 [data-ai]{display:none}.pair2 .itemrow,.pair2 [data-item]{padding:10px!important}
