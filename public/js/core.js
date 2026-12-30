@@ -28,7 +28,11 @@ FIT.emit = (e, a) => { (L[e] || []).forEach(f => { try { f(a); } catch (x) { con
 const KEY = 'acc_v1';
 let S = { docs: {}, dirty: {} };
 try { const j = JSON.parse(localStorage.getItem(KEY) || '{}'); S.docs = j.docs || {}; S.dirty = j.dirty || {}; } catch (e) {}
-function persist() { try { localStorage.setItem(KEY, JSON.stringify({ docs: S.docs, dirty: S.dirty })); } catch (e) {} }
+let pst = null;
+function persistNow() { pst = null; try { localStorage.setItem(KEY, JSON.stringify({ docs: S.docs, dirty: S.dirty })); } catch (e) {} }
+function persist() { if (!pst) pst = setTimeout(persistNow, 250); }
+window.addEventListener('pagehide', () => { if (pst) { clearTimeout(pst); persistNow(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && pst) { clearTimeout(pst); persistNow(); } });
 FIT.get = (id, def) => S.docs[id] || def;
 FIT.set = (id, obj) => { obj.u = Date.now(); S.docs[id] = obj; S.dirty[id] = 1; persist(); FIT.emit('data', id); schedulePush(300); };
 FIT.allDocs = () => S.docs;
