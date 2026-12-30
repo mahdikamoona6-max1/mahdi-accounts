@@ -202,9 +202,16 @@ F.openPayPicker = kind => {
   const sh = F.sheet(`<h2>${kind ? K[kind].pay + ' — اختر' : 'اختر السجل'}</h2>${list.map(it => { const nd = F.nextDue(it); return `<button class="lrow" style="width:100%;text-align:start" data-pk="${esc(it.id)}"><div class="ic">${K[it.kind].e}</div><div class="grow"><div class="tt">${esc(it.title)}</div><div class="ds">${K[it.kind].n}${it.who ? ' · ' + esc(it.who) : ''} · متبقي ${F.cfmt(it, F.remain(it))}${nd ? ' · ' + F.dueTxt(nd.due) : ''}</div></div><span class="chev">‹</span></button>`; }).join('')}`);
   sh.onclick = e => { const b = e.target.closest('[data-pk]'); if (b) { F.closeSheet(true); F.openPay(b.dataset.pk); } };
 };
+F.openBudgets = () => {
+  const c = F.cfg(), b = c.budgets || {};
+  const sh = F.sheet(`<h2>🎯 الميزانية الشهرية</h2><div class="mut sm" style="margin-bottom:10px">اكتب الحد الأعلى الشهري لكل فرع (اترك الفرع فاضي إذا ما تريد له ميزانية). أنبّهك لما توصل 80%.</div>${c.cats.map((x, k) => `<div class="row" style="gap:10px;align-items:center;margin:8px 0"><div class="grow">${x.e} ${esc(x.n)}</div><input class="inp n amt" style="width:46%" id="bg${k}" inputmode="decimal" placeholder="0" value="${b[x.id] ? b[x.id] : ''}" autocomplete="off"><div id="bg${k}h" hidden></div></div>`).join('')}<div class="grid2" style="margin-top:12px"><button class="btn pri" id="bgs">حفظ</button><button class="btn" id="bgc">إلغاء</button></div>`);
+  bindAmt(sh);
+  $('#bgc', sh).onclick = () => F.closeSheet();
+  $('#bgs', sh).onclick = () => { const nb = {}; c.cats.forEach((x, k) => { const v = num($('#bg' + k, sh).value); if (v > 0) nb[x.id] = v; }); F.saveCfg(Object.assign({}, F.cfg(), { budgets: nb })); F.closeSheet(); F.toast('انحفظت الميزانية'); };
+};
 F.openAlerts = () => {
-  const al = F.alerts();
-  const sh = F.sheet(`<h2>🔔 التنبيهات</h2>${al.map(a => `<button class="alert ${a.sev}" style="width:100%;text-align:start" data-al="${esc(a.id)}"><div class="ai">${a.sev === 'bad' ? '⏰' : '🔔'}</div><div><b>${esc(a.title)}${a.late > 1 ? ' (' + a.late + ' أقساط متأخرة)' : ''}</b><span>${K[a.kind].n} · ${a.kind === 'recv' ? 'موعد استلام' : 'موعد تسديد'} ${F.dateShort(a.due)} (${F.dueTxt(a.due)}) · ${a.cur === 'USD' ? '$' + fmt(a.amt) : M(a.amt) + ' د.ع'}</span></div></button>`).join('') || '<div class="empty">ماكو تنبيهات هسه ✓<div class="xs" style="margin-top:6px">أنبّهك قبل ' + F.cfg().alertDays + ' أيام من أي موعد</div></div>'}`);
+  const al = F.alerts(), ba = F.budgetAlerts();
+  const sh = F.sheet(`<h2>🔔 التنبيهات</h2>${ba.map(x => `<div class="alert ${x.sev}" style="width:100%"><div class="ai">${x.pct >= 100 ? '🚨' : '⚠️'}</div><div><b>ميزانية ${esc(x.n)}: ${Math.round(x.pct)}%</b><span>صرفت ${fmt(x.spent)} من ${fmt(x.limit)}${x.pct >= 100 ? ' · تجاوزت بـ ' + fmt(x.spent - x.limit) : ''}</span></div></div>`).join('')}${al.map(a => `<button class="alert ${a.sev}" style="width:100%;text-align:start" data-al="${esc(a.id)}"><div class="ai">${a.sev === 'bad' ? '⏰' : '🔔'}</div><div><b>${esc(a.title)}${a.late > 1 ? ' (' + a.late + ' أقساط متأخرة)' : ''}</b><span>${K[a.kind].n} · ${a.kind === 'recv' ? 'موعد استلام' : 'موعد تسديد'} ${F.dateShort(a.due)} (${F.dueTxt(a.due)}) · ${a.cur === 'USD' ? '$' + fmt(a.amt) : M(a.amt) + ' د.ع'}</span></div></button>`).join('') || (ba.length ? '' : '<div class="empty">ماكو تنبيهات هسه ✓<div class="xs" style="margin-top:6px">أنبّهك قبل ' + F.cfg().alertDays + ' أيام من أي موعد</div></div>')}`);
   sh.onclick = e => { const b = e.target.closest('[data-al]'); if (b) { F.closeSheet(true); F.ui.cur = b.dataset.al; F.go('item'); } };
 };
 

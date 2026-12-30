@@ -174,6 +174,12 @@ FIT.alerts = () => {
   return out.sort((a, b) => a.days - b.days);
 };
 
+/* ---------- ميزانيات الفروع ---------- */
+FIT.budgets = () => FIT.cfg().budgets || {};
+FIT.budgetStatus = m => { const b = FIT.budgets(), by = {}; FIT.exps(m).forEach(x => by[x.cat] = (by[x.cat] || 0) + x.amt); return Object.keys(b).filter(k => b[k] > 0).map(k => { const c = FIT.cat(k), sp = by[k] || 0; return { id: k, e: c.e, n: c.n, limit: b[k], spent: sp, pct: sp / b[k] * 100 }; }).sort((a, b) => b.pct - a.pct); };
+FIT.budgetAlerts = () => FIT.budgetStatus(FIT.ym(FIT.today())).filter(x => x.pct >= 80).map(x => Object.assign({ sev: x.pct >= 100 ? 'bad' : 'warn' }, x));
+FIT.monthTotals = n => { const out = [], cur = FIT.ym(FIT.today()); for (let i = n - 1; i >= 0; i--) { const m = FIT.addMonths(cur, -i); out.push({ m, total: FIT.sum(FIT.exps(m)), n: FIT.exps(m).length }); } return out; };
+
 /* ---------- المخزن ---------- */
 FIT.ledger = () => {
   const L = [];

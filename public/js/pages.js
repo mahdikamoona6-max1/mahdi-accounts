@@ -29,7 +29,7 @@ F.itemRow = itemRow;
 /* ============ الرئيسية ============ */
 F.pages.home = {
   render() {
-    const cfg = F.cfg(), t = F.totals(), v = F.vault(), al = F.alerts(), cur = F.ym(F.today());
+    const cfg = F.cfg(), t = F.totals(), v = F.vault(), al = F.alerts(), ba = F.budgetAlerts(), cur = F.ym(F.today());
     const mi = F.sum(F.incs(cur)), mx = F.sum(F.exps(cur)), tx = F.sum(F.exps(F.today().slice(0, 7)).filter(x => x.d === F.today()));
     const td = F.exps(cur).filter(x => x.d === F.today());
     const sec = k => {
@@ -40,9 +40,10 @@ F.pages.home = {
         ${act.length > 3 ? `<div class="mut sm" style="text-align:center;padding:8px 0"><a data-dt="${k}" class="lnk">عرض الكل (${act.length})</a></div>` : ''}
         <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm pri grow" data-add="${k}">+ ${K[k].add}</button><button class="btn sm grow" data-payk="${k}">${K[k].pay}</button>${aiBtn(k)}</div></div>`;
     };
-    return `${hdr(esc(cfg.name), 'حساباتي', `<span class="sy ${F.sync.state}"></span><button class="ibtn" data-a="alerts" aria-label="تنبيهات">🔔${al.length ? `<span class="dot">${al.length}</span>` : ''}</button>`)}
+    return `${hdr(esc(cfg.name), 'حساباتي', `<span class="sy ${F.sync.state}"></span><button class="ibtn" data-a="alerts" aria-label="تنبيهات">🔔${al.length + ba.length ? `<span class="dot">${al.length + ba.length}</span>` : ''}</button>`)}
     <div class="toprow"><div class="tree" style="margin-bottom:0"><button class="card hero dbt" data-dt="debt_all"><div class="mut">الدين الكلي</div><div class="big">${t.debt_all || !t.debt_all_u ? M(t.debt_all) + ' <small class="mut" style="font-size:.9rem">د.ع</small>' : ''}${t.debt_all_u ? (t.debt_all ? ' <span class="usdc" style="font-size:.7em">+ $' + fmt(t.debt_all_u) + '</span>' : '<span class="usdc">$' + fmt(t.debt_all_u) + '</span>') : ''}</div><div class="mut xs">دين + قسط · المتبقي عليك</div></button>
       <div class="branches"><button class="card bcard" data-dt="inst"><div class="mut sm">🗓️ قسط</div><b style="font-size:1.25rem">${TU(t.inst.remain, t.inst.u.remain)}</b><div class="mut xs">${t.inst.n} مفتوح</div></button><button class="card bcard" data-dt="debt"><div class="mut sm">💳 دين</div><b style="font-size:1.25rem">${TU(t.debt.remain, t.debt.u.remain)}</b><div class="mut xs">${t.debt.n} مفتوح</div></button></div></div><div class="card exptile"><button class="et-top" data-go="exps"><div class="ei">🧾</div><div class="mut sm">مصروفات هذا الشهر</div><div class="et2 num">${fmt(mx)}</div><div class="mut xs">د.ع · ${F.exps(cur).length} مصروف</div></button><button class="et-rcv" data-dt="recv"><div class="mut xs">🤲 الي اطلبهم</div><div class="et3 num">${t.recv.remain || !t.recv.u.remain ? fmt(t.recv.remain) : ''}${t.recv.u.remain ? (t.recv.remain ? ' ' : '') + '<span class="usdc">$' + fmt(t.recv.u.remain) + '</span>' : ''}</div><div class="mut xs">${t.recv.n} عند الناس</div></button></div></div>
+    ${ba.length ? `<div class="card" style="padding:12px 14px">${ba.slice(0, 2).map(x => `<button class="alert ${x.sev}" style="width:100%;text-align:start" data-go="exps"><div class="ai">${x.pct >= 100 ? '🚨' : '⚠️'}</div><div><b>ميزانية ${esc(x.n)}: ${Math.round(x.pct)}%</b><span>${fmt(x.spent)} من ${fmt(x.limit)}${x.pct >= 100 ? ' · تجاوزت' : ' · قربت من الحد'}</span></div></button>`).join('')}</div>` : ''}
     ${al.length ? `<div class="card" style="padding:12px 14px">${al.slice(0, 2).map(a => `<button class="alert ${a.sev}" style="width:100%;text-align:start" data-item="${esc(a.id)}"><div class="ai">${a.sev === 'bad' ? '⏰' : '🔔'}</div><div><b>${esc(a.title)} ${a.late > 1 ? '(' + a.late + ' أقساط متأخرة)' : ''}</b><span>${a.kind === 'recv' ? 'موعد استلام' : 'موعد تسديد'}: ${dueTxt(a.due)} · ${a.cur === 'USD' ? '<span class="num">$' + fmt(a.amt) + '</span>' : M(a.amt) + ' د.ع'}</span></div></button>`).join('')}${al.length > 2 ? `<div class="mut sm" style="text-align:center"><a class="lnk" data-a="alerts">كل التنبيهات (${al.length})</a></div>` : ''}</div>` : ''}
     ${sec('debt')}${sec('inst')}${sec('recv')}
     <div class="card"><div class="row spread" style="margin-bottom:8px"><div><h3 style="margin:0">🧾 مصاريف اليوم</h3><div class="mut xs">${F.dateLong(F.today())}</div></div><b style="font-size:1.25rem">${M(F.sum(td))}</b></div>
@@ -130,6 +131,16 @@ F.pages.item = {
 };
 
 /* ============ المصاريف ============ */
+const budgetCard = m => {
+  const st = F.budgetStatus(m);
+  if (!st.length) return `<div class="card"><div class="row spread"><div><h3 style="margin:0">🎯 الميزانية الشهرية</h3><div class="mut xs">حدد حد أعلى لكل فرع وأنبّهك قبل ما تتجاوزه</div></div><button class="btn sm pri" data-a="budg">+ حدد</button></div></div>`;
+  return `<div class="card"><div class="row spread" style="margin-bottom:8px"><h3 style="margin:0">🎯 الميزانية الشهرية</h3><button class="btn sm" data-a="budg">تعديل</button></div>${st.map(x => { const col = x.pct >= 100 ? 'var(--red)' : x.pct >= 80 ? 'var(--amb2)' : 'var(--grn)'; return `<div class="mrow" style="margin:10px 0"><div class="l"><span>${x.e} ${esc(x.n)}</span><span class="num mut"><b style="color:var(--tx)">${fmt(x.spent)}</b> من ${fmt(x.limit)}</span></div><div class="bar"><i style="width:${Math.min(100, Math.round(x.pct))}%;background:${col}"></i></div><div class="xs ${x.pct >= 100 ? 'badc' : x.pct >= 80 ? 'ambc' : 'mut'}">${x.pct >= 100 ? 'تجاوزت بـ ' + fmt(x.spent - x.limit) : 'متبقي ' + fmt(x.limit - x.spent)} · ${Math.round(x.pct)}%</div></div>`; }).join('')}</div>`;
+};
+const trendCard = m => {
+  const cur = F.ym(F.today()), data = F.monthTotals(6), mx = Math.max(1, ...data.map(d => d.total)), i = data.findIndex(d => d.m === m), prev = i > 0 ? data[i - 1].total : F.sum(F.exps(F.addMonths(m, -1))), tot = (data[i] || { total: F.sum(F.exps(m)) }).total;
+  const diff = prev ? Math.round((tot - prev) / prev * 100) : null;
+  return `<div class="card"><h3>📊 تطور الصرف <small>آخر 6 أشهر</small></h3><div class="tbars">${data.map(d => `<div class="tb ${d.m === m ? 'on' : ''}"><div class="tv num">${d.total ? (d.total >= 1e6 ? (d.total / 1e6).toFixed(1) + 'M' : Math.round(d.total / 1000) + 'k') : '—'}</div><div class="tcol"><i style="height:${Math.max(3, Math.round(d.total / mx * 100))}%"></i></div><div class="tl">${F.monthLabel(d.m).replace(/ \d+$/, '')}</div></div>`).join('')}</div>${diff == null ? '' : `<div class="xs ${diff > 0 ? 'badc' : 'okc'}" style="margin-top:10px;text-align:center">${diff > 0 ? '▲ أكثر' : '▼ أقل'} بـ ${Math.abs(diff)}% من الشهر الذي قبله (${fmt(prev)})</div>`}</div>`;
+};
 F.pages.exps = {
   render() {
     const m = F.ui.xm, all = F.exps(m), cat = F.ui.xcat, list = cat ? all.filter(x => x.cat === cat) : all, tot = F.sum(all);
@@ -140,6 +151,7 @@ F.pages.exps = {
     return `${hdr('المصاريف', 'اليومية', `${expChip(m, false)}<span class="sy ${F.sync.state}"></span>`)}${monthNav(m)}
     <div class="card"><div class="row spread"><div><div class="mut">مجموع ${F.monthLabel(m).split(' ')[0]}</div><div class="big">${M(tot)} <small class="mut" style="font-size:.9rem">د.ع</small></div></div><div style="text-align:left" class="mut xs">المعدل اليومي<br><b style="color:var(--tx);font-size:1rem">${M(tot / days)}</b></div></div>
       <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm pri grow" data-a="exp">+ مصروف</button><button class="btn sm" data-a="photo">📷 فاتورة</button><button class="btn sm" data-a="text">✍️ كتابة</button>${aiBtn('exp')}<button class="btn sm" data-rep="exp">📄</button></div></div>
+    ${budgetCard(m)}${trendCard(m)}
     ${cats.length ? `<div class="card"><h3>حسب الفرع <small>${cat ? '<a class="lnk" data-cat="">إلغاء الفلتر</a>' : 'اضغط للتصفية'}</small></h3>${cats.map(c => `<button style="width:100%;text-align:start;display:block;opacity:${!cat || cat === c ? 1 : .4}" data-cat="${esc(c)}"><div class="mrow" style="margin:9px 0"><div class="l"><span>${F.cat(c).e} ${esc(F.cat(c).n)}</span><span class="num mut"><b style="color:var(--tx)">${fmt(by[c])}</b> · ${Math.round(by[c] / tot * 100)}%</span></div>${bar(by[c] / by[cats[0]] * 100, F.catColor(c))}</div></button>`).join('')}</div>` : ''}
     ${Object.keys(byDay).sort().reverse().map(d => `<div class="card"><div class="row spread" style="margin-bottom:4px"><b>${d === F.today() ? 'اليوم' : F.dayName(d)} <span class="mut sm">${F.dateShort(d)}</span></b><b>${M(F.sum(byDay[d]))}</b></div>${byDay[d].slice().reverse().map(x => `<button class="fcard" style="width:100%;text-align:start" data-ex="${esc(x.id)}"><div class="ic2" style="background:${F.catColor(x.cat)}">${F.cat(x.cat).e}</div><div class="grow"><b>${esc(F.cat(x.cat).n)}</b>${x.img ? ' 📎' : ''}${x.src === 'ai' ? '<span class="tag">AI</span>' : ''}<div class="xs mut">${esc(x.note || '')}</div></div><b>${M(x.amt)}</b></button>`).join('')}</div>`).join('') || '<div class="card empty">ما كو مصاريف بهذا الشهر.</div>'}`;
   },
@@ -150,7 +162,7 @@ F.pages.exps = {
       const ex = e.target.closest('[data-ex]'); if (ex) { F.openExp(F.findEntry('x', ex.dataset.ex)); return; }
       const ai = e.target.closest('[data-ai]'); if (ai) { F.openAI(ai.dataset.ai); return; }
       const rp = e.target.closest('[data-rep]'); if (rp) { F.ui.rtype = 'exp'; F.go('reports'); return; }
-      const a = e.target.closest('[data-a]'); if (a) ({ exp: () => F.openExp(), photo: F.openReceipt, text: F.openQuick })[a.dataset.a]();
+      const a = e.target.closest('[data-a]'); if (a) ({ exp: () => F.openExp(), photo: F.openReceipt, text: F.openQuick, budg: () => F.openBudgets() })[a.dataset.a]();
     };
   }
 };
