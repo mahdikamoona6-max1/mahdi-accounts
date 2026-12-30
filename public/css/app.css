@@ -147,3 +147,8 @@ select.inp option{background:#171330;color:#fff}
 input[type=date].inp{direction:ltr;min-height:50px}
 .avatar2{width:56px}
 .inp.bad{border-color:var(--red)!important}input.dmy{direction:ltr;text-align:center}
+
+.srow.part,.srow.late:has(.pbar){background:rgba(251,191,36,.07);border-radius:12px;padding-inline:8px;margin-inline:-8px}
+.pbar{height:6px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin:6px 0 5px}.pbar i{display:block;height:100%;background:var(--grn);border-radius:6px}
+.pchips{display:flex;gap:6px;flex-wrap:wrap}.pchip{font-size:.74rem;padding:2px 8px;border-radius:999px;font-weight:600}
+.pchip.ok{background:rgba(52,211,153,.16);color:var(--grn)}.pchip.amb{background:rgba(251,191,36,.18);color:var(--amb2)}.pchip.bad{background:rgba(251,113,133,.16);color:var(--red)}
