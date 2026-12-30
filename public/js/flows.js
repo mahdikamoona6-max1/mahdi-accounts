@@ -209,6 +209,16 @@ F.openBudgets = () => {
   $('#bgc', sh).onclick = () => F.closeSheet();
   $('#bgs', sh).onclick = () => { const nb = {}; c.cats.forEach((x, k) => { const v = num($('#bg' + k, sh).value); if (v > 0) nb[x.id] = v; }); F.saveCfg(Object.assign({}, F.cfg(), { budgets: nb })); F.closeSheet(); F.toast('انحفظت الميزانية'); };
 };
+F.openStatement = async opt => {
+  const sh = F.sheet('<h2>📄 كشف حساب</h2><div id="stc"><div class="card empty"><div class="spin"></div><div style="margin-top:8px">جاري تجهيز الكشف...</div></div></div>'), box = $('#stc', sh);
+  try {
+    const rep = F.statementData(opt); if (!rep) { box.innerHTML = '<div class="card empty">ما لقيت بنود لهذا الشخص</div>'; return; }
+    const pages = await F.renderReport(rep), nm = F.reportName(rep);
+    box.innerHTML = `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri grow" id="spdf">⬇️ PDF (A4)</button><button class="btn grow" id="spng">🖼️ صورة PNG</button></div><div class="mut xs" style="margin-top:8px">${pages.length} صفحة A4 · على الآيفون يطلع خيار المشاركة (واتساب، حفظ بالملفات...).</div></div>${pages.map((p, i) => `<img class="rpage" alt="صفحة ${i + 1}" src="${p.toDataURL('image/jpeg', .85)}">`).join('')}`;
+    $('#spdf', sh).onclick = async () => { try { F.saveFile(nm + '.pdf', await F.pdfFromCanvases(pages)); } catch (e) { F.toast('تعذّر إنشاء الملف'); } };
+    $('#spng', sh).onclick = async () => { try { const bl = await Promise.all(pages.map(p => new Promise(r => p.toBlob(r, 'image/png')))); for (let i = 0; i < bl.length; i++) await F.saveFile(nm + (bl.length > 1 ? ' ' + (i + 1) : '') + '.png', bl[i]); } catch (e) { F.toast('تعذّر إنشاء الصورة'); } };
+  } catch (e) { box.innerHTML = '<div class="card empty">صار خطأ بتجهيز الكشف</div>'; }
+};
 F.openAlerts = () => {
   const al = F.alerts(), ba = F.budgetAlerts();
   const sh = F.sheet(`<h2>🔔 التنبيهات</h2>${ba.map(x => `<div class="alert ${x.sev}" style="width:100%"><div class="ai">${x.pct >= 100 ? '🚨' : '⚠️'}</div><div><b>ميزانية ${esc(x.n)}: ${Math.round(x.pct)}%</b><span>صرفت ${fmt(x.spent)} من ${fmt(x.limit)}${x.pct >= 100 ? ' · تجاوزت بـ ' + fmt(x.spent - x.limit) : ''}</span></div></div>`).join('')}${al.map(a => `<button class="alert ${a.sev}" style="width:100%;text-align:start" data-al="${esc(a.id)}"><div class="ai">${a.sev === 'bad' ? '⏰' : '🔔'}</div><div><b>${esc(a.title)}${a.late > 1 ? ' (' + a.late + ' أقساط متأخرة)' : ''}</b><span>${K[a.kind].n} · ${a.kind === 'recv' ? 'موعد استلام' : 'موعد تسديد'} ${F.dateShort(a.due)} (${F.dueTxt(a.due)}) · ${a.cur === 'USD' ? '$' + fmt(a.amt) : M(a.amt) + ' د.ع'}</span></div></button>`).join('') || (ba.length ? '' : '<div class="empty">ماكو تنبيهات هسه ✓<div class="xs" style="margin-top:6px">أنبّهك قبل ' + F.cfg().alertDays + ' أيام من أي موعد</div></div>')}`);

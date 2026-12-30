@@ -43,6 +43,41 @@ F.reportData = (type, f, t) => {
   return { title: TITLES[type], period: per, type, sum: d.sum, secs: d.secs, csv: d.csv };
 };
 
+
+/* ---------- كشف حساب رسمي (A4) لدين/قسط أو لشخص ---------- */
+F.statementData = opt => {
+  const who = (opt.who || '').trim();
+  const items = opt.id ? [F.findItem(opt.id)].filter(Boolean) : F.items('debt').concat(F.items('inst')).filter(x => (x.who || '').trim() === who);
+  if (!items.length) return null;
+  const isR = items.length === 1 && items[0].kind === 'recv', me = F.cfg().name, other = who || (items[0].who || '').trim() || '—';
+  const secs = [], csv = [['البند', 'التاريخ', 'المبلغ', 'العملة', 'المتبقي بعدها', 'ملاحظة']], tot = { IQD: { t: 0, p: 0 }, USD: { t: 0, p: 0 } };
+  items.forEach(it => {
+    const cu = F.isUsd(it) ? 'USD' : 'IQD', c = n => F.cfmt(it, n), name = it.title + (it.who && items.length > 1 ? '' : ''), paid = F.paid(it);
+    tot[cu].t += it.total || 0; tot[cu].p += paid;
+    const pays = (it.pays || []).slice().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : (a.at || 0) - (b.at || 0)); let run = it.total || 0;
+    const prow = pays.map((p, i) => { run -= p.amt; csv.push([it.title, p.d, p.amt, cu, run, p.note || '']); return [i + 1, dm(p.d), c(p.amt), c(Math.max(0, run)), p.note || '']; });
+    secs.push({ h: (items.length > 1 ? it.title + ' — ' : '') + 'سجل الدفعات', cols: [['#', 0.9], ['التاريخ', 2.2], ['المبلغ', 2.4], ['المتبقي بعدها', 2.6], ['ملاحظة', 4]], rows: prow, foot: ['', 'المجموع', c(paid), c(Math.max(0, (it.total || 0) - paid)), ''] });
+    const sc = F.sched(it);
+    if (sc) secs.push({ h: (items.length > 1 ? it.title + ' — ' : '') + 'جدول الأقساط', cols: [['الشهر', 1.2], ['الاستحقاق', 2.2], ['المبلغ', 2.2], ['المسدد', 2.2], ['المتبقي', 2.2], ['الحالة', 1.8]], rows: sc.map(r => [r.i, dm(r.due), c(r.amt), c(r.paid), c(Math.max(0, r.amt - r.paid)), r.st === 'paid' ? 'مسدد' : r.st === 'late' ? 'متأخر' : r.st === 'part' ? 'جزئي' : 'قادم']) });
+    if (it.note) secs.push({ h: 'ملاحظات' + (items.length > 1 ? ' — ' + it.title : ''), cols: [['الملاحظة', 1]], rows: [[it.note]] });
+  });
+  const one = items.length === 1 ? items[0] : null, mk = u => { const o = tot[u]; return o.t ? (u === 'USD' ? '$' : '') : null; };
+  const sum = [[isR ? 'الدائن (أنا)' : 'الدائن (الجهة)', isR ? me : other], [isR ? 'المدين (عليه)' : 'المدين', isR ? other : me]];
+  if (one) {
+    const c = n => F.cfmt(one, n), nd = F.nextDue(one), cu = F.isUsd(one) ? ' $' : ' د.ع';
+    sum.push(['البند', one.title], ['تاريخ البند', dm(one.date || '')], ['المبلغ الكلي', c(one.total) + (F.isUsd(one) ? '' : ' د.ع')], [isR ? 'المستلم' : 'المسدد', c(F.paid(one)) + (F.isUsd(one) ? '' : ' د.ع')], ['المتبقي', c(F.remain(one)) + (F.isUsd(one) ? '' : ' د.ع')], ['نسبة السداد', (one.total ? Math.round(F.paid(one) / one.total * 100) : 0) + '%']);
+    if (one.months >= 1) sum.push(['عدد الأشهر', String(one.months)], ['القسط الشهري', c(F.sched(one)[0].amt) + (F.isUsd(one) ? '' : ' د.ع')]);
+    sum.push(['الموعد القادم', F.remain(one) <= 0 ? 'مسدد بالكامل' : nd ? dm(nd.due) + (F.isUsd(one) ? '' : '') : '—']);
+  } else {
+    sum.push(['عدد البنود', String(items.length)]);
+    if (tot.IQD.t) sum.push(['إجمالي بالدينار', fmt(tot.IQD.t) + ' د.ع'], ['المسدد بالدينار', fmt(tot.IQD.p) + ' د.ع'], ['المتبقي بالدينار', fmt(tot.IQD.t - tot.IQD.p) + ' د.ع']);
+    if (tot.USD.t) sum.push(['إجمالي بالدولار', '$' + fmt(tot.USD.t)], ['المسدد بالدولار', '$' + fmt(tot.USD.p)], ['المتبقي بالدولار', '$' + fmt(tot.USD.t - tot.USD.p)]);
+  }
+  const left = [tot.IQD.t - tot.IQD.p > 0.5 ? fmt(tot.IQD.t - tot.IQD.p) + ' د.ع' : '', tot.USD.t - tot.USD.p > 0.5 ? '$' + fmt(tot.USD.t - tot.USD.p) : ''].filter(Boolean).join(' + ');
+  return { title: 'كشف حساب', period: 'حتى تاريخ ' + dm(F.today()), type: 'stmt', sum, secs, csv, fname: ('كشف حساب ' + (who || one.title) + ' ' + F.today()).replace(/[\\/:*?"<>|]+/g, ' '),
+    closing: { text: left ? 'المتبقي بذمة ' + (isR ? other : me) + ' حتى ' + dm(F.today()) + ':  ' + left : 'تم تسديد المبلغ بالكامل — لا يوجد رصيد متبقٍ', sign: [isR ? 'توقيع المدين' : 'توقيع المدين', 'توقيع الدائن'] } };
+};
+
 /* ---------- الرسم ---------- */
 const FONT = "'IBM Plex Sans Arabic','Geeza Pro','Segoe UI',Tahoma,Arial,sans-serif";
 F.renderReport = async rep => {
@@ -72,6 +107,12 @@ F.renderReport = async rep => {
     if (!sec.rows.length) { font(400, 22); txt('لا توجد بيانات بهذه الفترة', W - MG - 14, y + 30, 'right', '#8a84a3'); y += 60; }
     else { sec.rows.forEach((r, k) => drawRow(r, false, k)); if (sec.foot) drawRow(sec.foot, true, 0); y += 30; }
   }
+  if (rep.closing) {
+    if (y + 250 > H - MG - 40) np();
+    g.fillStyle = '#f4f1fb'; g.beginPath(); g.roundRect(MG, y, CW, 84, 16); g.fill(); g.strokeStyle = '#5b21b6'; g.lineWidth = 2; g.stroke(); font(700, 30); txt(rep.closing.text, W - MG - 28, y + 42, 'right', '#3b1c86'); y += 130;
+    const sw = (CW - 80) / 2; (rep.closing.sign || []).forEach((lb, i) => { const x0 = W - MG - i * (sw + 80); g.strokeStyle = '#8a84a3'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y + 70); g.lineTo(x0 - sw, y + 70); g.stroke(); font(400, 22); txt(lb, x0 - sw / 2, y + 100, 'center', '#6b6684'); });
+    y += 130;
+  }
   pages.forEach((p, i) => { const c = p.getContext('2d'); c.direction = 'rtl'; c.textBaseline = 'middle'; c.font = `400 20px ${FONT}`; c.fillStyle = '#8a84a3'; c.textAlign = 'center'; c.fillText(`صفحة ${i + 1} من ${pages.length} · حساباتي`, W / 2, H - 36); });
   return pages;
 };
@@ -94,5 +135,5 @@ F.saveFile = async (name, blob) => {
   if (isIOS && navigator.canShare) { try { const f = new File([blob], name, { type: blob.type }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
 };
-F.reportName = rep => (rep.title + ' ' + F.today()).replace(/[\\/:*?"<>|]+/g, ' ');
+F.reportName = rep => rep.fname || (rep.title + ' ' + F.today()).replace(/[\\/:*?"<>|]+/g, ' ');
 })();

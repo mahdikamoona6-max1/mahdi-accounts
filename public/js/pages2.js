@@ -8,6 +8,7 @@ const monthStart = (d, n) => { const t = new Date(+d.slice(0, 4), +d.slice(5, 7)
 
 /* ============ الكشوفات ============ */
 let repCache = null;
+const people = () => { const ps = [...new Set(F.items('debt').concat(F.items('inst')).map(x => (x.who || '').trim()).filter(Boolean))]; return ps.length ? `<div class="card"><h3>📄 كشف حساب لشخص (A4)</h3><div class="mut xs" style="margin-bottom:8px">اختار الشخص اللي يطلبك، يطلعله كشف بكل ديونه وأقساطه ودفعاته.</div><div class="chips" style="flex-wrap:wrap">${ps.map(n => `<button class="pill" data-who="${esc(n)}">👤 ${esc(n)}</button>`).join('')}</div></div>` : ''; };
 F.pages.reports = {
   render() {
     const u = F.ui, t = F.today();
@@ -15,11 +16,12 @@ F.pages.reports = {
       <div class="field"><label>نوع الكشف</label><div class="chips" style="flex-wrap:wrap">${F.REPORT_TYPES.map(r => `<button class="pill ${u.rtype === r[0] ? 'on' : ''}" data-rt="${r[0]}">${r[1]}</button>`).join('')}</div></div>
       <div class="field"><label>الفترة</label><div class="chips" style="flex-wrap:wrap;margin-bottom:8px">${[['m0', 'هذا الشهر'], ['m1', 'الشهر الماضي'], ['m3', 'آخر 3 أشهر'], ['y', 'هذه السنة'], ['all', 'الكل']].map(r => `<button class="pill" data-rp="${r[0]}">${r[1]}</button>`).join('')}</div>
         <div class="grid2"><div><label class="xs mut">من</label><input class="inp n dmy" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" dir="ltr" autocomplete="off" id="rf" value="${u.rfrom || ''}"></div><div><label class="xs mut">إلى</label><input class="inp n dmy" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" dir="ltr" autocomplete="off" id="rt" value="${u.rto || ''}"></div></div></div>
-      <button class="btn pri blk" id="rgo">عرض الكشف</button></div><div id="rout"></div>`;
+      <button class="btn pri blk" id="rgo">عرض الكشف</button></div>${people()}<div id="rout"></div>`;
   },
   bind(v) {
     v.onclick = e => {
       const g = e.target.closest('[data-go]'); if (g) { F.go(g.dataset.go); return; }
+      const wh = e.target.closest('[data-who]'); if (wh) { F.openStatement({ who: wh.dataset.who }); return; }
       const rt = e.target.closest('[data-rt]'); if (rt) { F.ui.rtype = rt.dataset.rt; F.$$('[data-rt]', v).forEach(x => x.classList.toggle('on', x === rt)); return; }
       const rp = e.target.closest('[data-rp]'); if (rp) {
         const t = F.today(), k = rp.dataset.rp; let f = '', to = t;
