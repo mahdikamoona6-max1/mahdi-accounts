@@ -197,3 +197,34 @@ input[type=date].inp{direction:ltr;min-height:50px}
 .pair2>.card,.pair2>button.card{min-height:230px}
 .tile2{display:flex;flex-direction:column;gap:8px}
 .tile2 .btn{width:100%}
+
+/* ===== الوضع النهاري + هيدر ثابت + حركات الظهور ===== */
+:root[data-theme="light"]{
+  --bg:#f5f3fb;--card:rgba(255,255,255,.92);--card2:rgba(91,33,182,.06);--line:rgba(91,33,182,.14);
+  --tx:#1b1736;--mut:#6a6588;--pur2:#6d28d9;--amb2:#b45309;--grn:#059669;--red:#e11d48;--blu:#0284c7;color-scheme:light}
+:root[data-theme="light"] body{background:radial-gradient(120% 50% at 100% -8%,rgba(251,191,36,.35),transparent 62%),radial-gradient(90% 60% at 0% 38%,rgba(167,139,250,.28),transparent 70%),linear-gradient(180deg,#f8f6ff 0%,#f1eefa 60%);background-attachment:fixed}
+:root[data-theme="light"] .sheet{background:#fff}
+:root[data-theme="light"] .sheetbg{background:rgba(40,30,80,.38)}
+:root[data-theme="light"] .toast{background:#fff;color:var(--tx);box-shadow:0 8px 28px rgba(60,40,120,.2)}
+:root[data-theme="light"] .tabbar{background:linear-gradient(180deg,rgba(245,243,251,0),rgba(255,255,255,.97) 38%);box-shadow:0 -6px 24px rgba(60,40,120,.08)}
+:root[data-theme="light"] select.inp option{background:#fff;color:#1b1736}
+:root[data-theme="light"] .inp{background:rgba(91,33,182,.05)}
+:root[data-theme="light"] .coach .face i{background:#ece8fb}
+:root[data-theme="light"] .card{box-shadow:0 4px 18px rgba(60,40,120,.07)}
+:root[data-theme="light"] .btn.pri,:root[data-theme="light"] .btn.pri *{color:#fff}
+:root[data-theme="light"] .mut{color:var(--mut)}
+/* هيدر ثابت: يطلع له ظل وخلفية عند التمرير */
+.hdr{position:sticky;top:0;z-index:25;padding:calc(10px + var(--safet)) 4px 10px;margin:calc(-1 * var(--safet)) -4px 14px;transition:background .2s,box-shadow .2s}
+.hdr.scrolled{background:rgba(11,10,20,.98);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+:root[data-theme="light"] .hdr.scrolled{background:rgba(245,243,251,.99);box-shadow:0 6px 20px rgba(60,40,120,.14)}
+/* زر الوضع */
+.thm{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:19px;background:var(--card2);flex:none}
+/* ظهور ناعم عند التمرير */
+.page-in>.rv{animation:none;opacity:0;transform:translateY(18px)}
+.page-in>.rv.in{opacity:1;transform:none;transition:opacity .35s ease-out,transform .35s ease-out}
+@media (prefers-reduced-motion:reduce){.page-in>.rv{opacity:1;transform:none}}
+:root[data-theme="light"] .fab{box-shadow:0 10px 30px rgba(245,158,11,.45),0 0 0 6px #f5f3fb}
+:root[data-theme="light"] .exptile{background:linear-gradient(160deg,rgba(251,191,36,.35),rgba(249,115,22,.18))}
+:root[data-theme="light"] .exptile .et-rcv{background:rgba(16,185,129,.14)}
+
+.tile2 .btn{flex:none!important}
