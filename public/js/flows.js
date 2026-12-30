@@ -75,7 +75,7 @@ F.openExp = (e, pre) => {
     F.closeSheet(); F.toast(e ? 'تم التعديل' : 'تمت إضافة المصروف' + (d !== F.today() ? ' بتاريخ ' + F.dateShort(d) : ''));
   };
   const c = $('#xc', sh); if (c) c.onclick = () => F.closeSheet();
-  const dl = $('#xdel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذا المصروف؟ يرجع المبلغ للمخزن.', 'حذف', true)) { F.removeEntry('x', e.id); F.toast('انحذف'); } };
+  const dl = $('#xdel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذا المصروف؟', 'حذف', true)) { F.removeEntry('x', e.id); F.toast('انحذف'); } };
 };
 F.openReceipt = async () => {
   const f = await pickImage(); if (!f) return; let img, big;
@@ -122,7 +122,7 @@ F.openInc = e => {
     F.closeSheet(); F.toast(e ? 'تم التعديل' : 'دخل المخزن ✓');
   };
   const c = $('#ic', sh); if (c) c.onclick = () => F.closeSheet();
-  const dl = $('#idel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذا الوارد؟ ينقص من المخزن.', 'حذف', true)) { F.removeEntry('i', e.id); F.toast('انحذف'); } };
+  const dl = $('#idel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذا الوارد؟', 'حذف', true)) { F.removeEntry('i', e.id); F.toast('انحذف'); } };
 };
 
 /* ---------- دين / قسط / مطلوب ---------- */
@@ -140,15 +140,13 @@ F.openItem = (kind, it) => {
     <div id="itS"><div class="field"><label>${isR ? 'تاريخ أول استلام' : 'تاريخ أول تسديد'} (من هنا أحسب موعد كل شهر)</label><input class="inp n dmy" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" dir="ltr" autocomplete="off" id="it5" value="${esc((it && it.start) || def)}"><div class="mut xs" id="itP" style="margin-top:8px;line-height:1.9"></div></div></div>
     <div id="itD"><div class="field"><label>موعد التسديد (اختياري)</label><input class="inp n dmy" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" dir="ltr" autocomplete="off" id="it6" value="${esc((it && it.due) || '')}"></div></div>
     ${dateField('it7', (it && it.date) || F.today(), { label: 'تاريخ ' + (isR ? 'إعطاء المبلغ' : 'أخذ الدين') })}
-    <div id="itR">${amtField('it3r', (it && it.rate) || F.rate(), 'سعر الصرف: كم دينار = 1 دولار (حتى أحسب المخزن)')}</div>
     <div class="field"><label>ملاحظات</label><textarea class="inp" id="it8" rows="2" maxlength="400">${esc((it && it.note) || '')}</textarea></div>
     ${photoField()}
-    ${it ? '' : `<label class="chkrow"><input type="checkbox" id="it9"> <span>${isR ? 'اخصم المبلغ من المخزن (أعطيته من المخزن)' : 'أضف المبلغ للمخزن (استلمته نقداً)'}</span></label>`}
     <div class="grid2" style="margin-top:10px"><button class="btn pri" id="its">حفظ</button><button class="btn" id="itc">إلغاء</button></div>`);
   sh.dataset.cur = cur; bindAmt(sh); bindDate(sh); drawPhoto(sh, st, null);
   const lb = id => $('#' + id, sh).closest('.field').querySelector('label'), lb0 = { it3: lb('it3').textContent, it3m: lb('it3m').textContent };
   const upd = (ev) => {
-    const U = cur === 'USD' ? '$' : '', UU = U ? '' : ' د.ع', fm2 = x => U + fmt(x); $('#itR', sh).classList.toggle('hide', cur !== 'USD'); lb('it3').textContent = lb0.it3 + (U ? ' (بالدولار $)' : ''); lb('it3m').textContent = lb0.it3m + (U ? ' (بالدولار $)' : '');
+    const U = cur === 'USD' ? '$' : '', UU = U ? '' : ' د.ع', fm2 = x => U + fmt(x); lb('it3').textContent = lb0.it3 + (U ? ' (بالدولار $)' : ''); lb('it3m').textContent = lb0.it3m + (U ? ' (بالدولار $)' : '');
     { const t0 = num($('#it3', sh).value), m0 = num($('#it3m', sh).value), id = ev && ev.target && ev.target.id; if ((id === 'it3' || id === 'it3m') && t0 > 0 && m0 > 0) $('#it4', sh).value = Math.min(240, Math.max(1, Math.ceil(t0 / m0 - 1e-9))); }
     const n = Math.max(0, Math.round(num($('#it4', sh).value))), t = num($('#it3', sh).value), m = num($('#it3m', sh).value);
     $('#itM', sh).classList.toggle('hide', n < 1); $('#itS', sh).classList.toggle('hide', n < 1); $('#itD', sh).classList.toggle('hide', n >= 1);
@@ -168,12 +166,10 @@ F.openItem = (kind, it) => {
     if (!title) return F.toast('اكتب الاسم'); if (!(total > 0)) return F.toast('اكتب المبلغ الكلي'); if (kind === 'inst' && months < 1) return F.toast('القسط لازم عدد أشهر');
     if (monthly > 0 && monthly * (months - 1) >= total) return F.toast('القسط الشهري × (الأشهر − 1) لازم يكون أقل من المبلغ الكلي');
     if (it && total < F.paid(it)) return F.toast('المبلغ أقل من المسدد (' + (cur === 'USD' ? '$' : '') + fmt(F.paid(it)) + ')');
-    const rate = cur === 'USD' ? num($('#it3r', sh).value) : 0; if (cur === 'USD' && !(rate > 0)) return F.toast('اكتب سعر الصرف (مثلاً 1500)');
-    const o = { id: (it && it.id) || F.uid(), title, who: $('#it2', sh).value.trim(), total, cur: cur === 'USD' ? 'USD' : undefined, rate: cur === 'USD' ? rate : undefined, months, monthly: monthly > 0 ? monthly : undefined, start: months >= 1 ? ($('#it5', sh).value || def) : '', due: months < 1 ? ($('#it6', sh).value || '') : '', date: $('#it7', sh).value || F.today(), note: $('#it8', sh).value.trim(), img: st.img || undefined, pays: (it && it.pays) || [], at: (it && it.at) || Date.now() };
+    
+    const o = { id: (it && it.id) || F.uid(), title, who: $('#it2', sh).value.trim(), total, cur: cur === 'USD' ? 'USD' : undefined, months, monthly: monthly > 0 ? monthly : undefined, start: months >= 1 ? ($('#it5', sh).value || def) : '', due: months < 1 ? ($('#it6', sh).value || '') : '', date: $('#it7', sh).value || F.today(), note: $('#it8', sh).value.trim(), img: st.img || undefined, pays: (it && it.pays) || [], at: (it && it.at) || Date.now() };
     F.upsertItem(kind, o);
-    if (!it && $('#it9', sh) && $('#it9', sh).checked) { const vA = cur === 'USD' ? Math.round(total * rate) : total, vN = cur === 'USD' ? ' ($' + fmt(total) + ' × ' + fmt(rate) + ')' : ''; if (isR) F.upsert('x', { id: F.uid(), d: o.date, amt: vA, cat: 'other', note: 'أعطيت (مطلوب): ' + title + vN, ref: o.id, at: Date.now(), t: Date.now() }); else F.upsert('i', { id: F.uid(), d: o.date, amt: vA, src: 'loan', note: title + vN, ref: o.id, at: Date.now(), t: Date.now() }); }
-    if (cur === 'USD') F.saveCfg(Object.assign({}, F.cfg(), { rate }));
-    F.closeSheet(); F.toast(it ? 'تم التعديل' : 'تمت الإضافة'); if (!it) { F.ui.dtab = kind; }
+        F.closeSheet(); F.toast(it ? 'تم التعديل' : 'تمت الإضافة'); if (!it) { F.ui.dtab = kind; }
   };
 };
 F.openPay = (itemId, payId, pre) => {
@@ -183,19 +179,15 @@ F.openPay = (itemId, payId, pre) => {
     ${nd && !p && F.sched(it) ? `<div class="kv"><span class="mut">متبقي من قسط الشهر ${nd.n} (${F.dmy(nd.due)})</span><b class="ambc">${MCs(Math.min(nd.amt, room))}</b></div>` : ''}
     ${amtField('pa', (p && p.amt) || pre || '', (isR ? 'المبلغ المستلم' : 'مبلغ التسديد') + (usd ? ' (بالدولار $)' : ''))}
     <div class="row" style="gap:8px;margin:-6px 0 12px;flex-wrap:wrap"><button type="button" class="btn sm" id="pfull">كامل المتبقي (${fc(room)})</button>${nd && !p && F.sched(it) ? `<button type="button" class="btn sm" id="pnext">القسط (${fc(Math.min(nd.amt, room))})</button>` : ''}</div>
-    ${usd ? amtField('prt', (p && p.rate) || it.rate || F.rate(), 'سعر الصرف اليوم: كم دينار = 1 دولار') + '<div class="mut xs" id="pvh" style="margin:-6px 0 12px"></div>' : ''}
     ${dateField('pd', (p && p.d) || F.today(), { label: 'تاريخ ' + (isR ? 'الاستلام' : 'التسديد') })}
     <div class="field"><label>ملاحظة (اختياري)</label><input class="inp" id="pn" maxlength="120" value="${esc((p && p.note) || '')}"></div>
-    <div class="mut xs" style="margin-bottom:10px">${isR ? 'المبلغ يدخل المخزن تلقائياً.' : 'المبلغ ينقص من المخزن تلقائياً.'}</div>
     <div class="grid2"><button class="btn pri" id="ps">حفظ</button>${p ? '<button class="btn red" id="pdel">حذف الدفعة</button>' : '<button class="btn" id="pc">إلغاء</button>'}</div>`);
   sh.dataset.cur = usd ? 'USD' : ''; bindAmt(sh); bindDate(sh);
-  const pv = () => { const h = $('#pvh', sh); if (h) { const a = num($('#pa', sh).value), r = num($('#prt', sh).value); h.textContent = a && r ? (isR ? 'يدخل المخزن ≈ ' : 'ينقص من المخزن ≈ ') + fmt(Math.round(a * r)) + ' د.ع' : ''; } };
-  sh.addEventListener('input', pv); pv();
   $('#pfull', sh).onclick = () => { $('#pa', sh).value = room; $('#pa', sh).dispatchEvent(new Event('input')); };
   const pn = $('#pnext', sh); if (pn) pn.onclick = () => { $('#pa', sh).value = Math.min(nd.amt, room); $('#pa', sh).dispatchEvent(new Event('input')); };
   $('#ps', sh).onclick = () => {
-    const amt = num($('#pa', sh).value); if (!(amt > 0)) return F.toast('اكتب المبلغ'); if (amt > room + 0.5) return F.toast('المبلغ أكبر من المتبقي (' + fc(room) + ')'); const d = $('#pd', sh).value; if (!d) return F.toast('اختر التاريخ'); const rate = usd ? num($('#prt', sh).value) : 0; if (usd && !(rate > 0)) return F.toast('اكتب سعر الصرف');
-    const cur = F.findItem(itemId), pays = (cur.pays || []).filter(x => !p || x.id !== p.id); pays.push({ id: (p && p.id) || F.uid(), d, amt, rate: usd ? rate : undefined, note: $('#pn', sh).value.trim(), at: (p && p.at) || Date.now() }); if (usd) F.saveCfg(Object.assign({}, F.cfg(), { rate }));
+    const amt = num($('#pa', sh).value); if (!(amt > 0)) return F.toast('اكتب المبلغ'); if (amt > room + 0.5) return F.toast('المبلغ أكبر من المتبقي (' + fc(room) + ')'); const d = $('#pd', sh).value; if (!d) return F.toast('اختر التاريخ');
+    const cur = F.findItem(itemId), pays = (cur.pays || []).filter(x => !p || x.id !== p.id); pays.push({ id: (p && p.id) || F.uid(), d, amt, note: $('#pn', sh).value.trim(), at: (p && p.at) || Date.now() });
     F.upsertItem(cur.kind, Object.assign({}, cur, { pays })); F.closeSheet(); const c2 = F.findItem(itemId), nd2 = c2 && F.sched(c2) ? F.nextDue(c2) : null, left = nd && !p && nd2 && nd2.n === nd.n && nd2.amt > 0.5 ? ' · متبقي من قسط الشهر ' + nd2.n + ': ' + fc(nd2.amt) : '';
     F.toast(p ? 'تم التعديل' : (isR ? 'تم الاستلام ✓' : 'تم التسديد ✓') + (d !== F.today() ? ' بتاريخ ' + F.dateShort(d) : '') + left);
   };

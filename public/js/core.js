@@ -196,7 +196,7 @@ FIT.aiData = scope => {
   if (scope === 'debt' || scope === 'all') data.debts = itemSummary('debt');
   if (scope === 'inst' || scope === 'all') data.installments = itemSummary('inst');
   if (scope === 'recv' || scope === 'all') data.owed_to_me = itemSummary('recv');
-  if (scope === 'vault' || scope === 'inc' || scope === 'all') { data.vault_balance = v.bal; data.vault_total_in = v.in; data.vault_total_out = v.out; data.income = incSummary(); }
+  if (scope === 'vault' || scope === 'inc') { data.vault_balance = v.bal; data.vault_total_in = v.in; data.vault_total_out = v.out; data.income = incSummary(); }
   if (scope === 'all') data.totals = { debts_remaining_IQD: t.debt.remain, installments_remaining_IQD: t.inst.remain, owed_to_me_remaining_IQD: t.recv.remain, debts_remaining_USD: t.debt.u.remain, installments_remaining_USD: t.inst.u.remain, owed_to_me_remaining_USD: t.recv.u.remain, note: 'items with currency USD are in dollars; vault is in IQD' };
   return data;
 };

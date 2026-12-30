@@ -45,7 +45,7 @@ async function show(v) {
 /* ============ المساعد الذكي ============ */
 F.pages.ai = {
   render() {
-    const rows = [['all', '📚', 'كل حساباتي', 'تحليل شامل وخطة'], ['exp', '🧾', 'المصاريف', 'وين تروح فلوسك وكيف توفر'], ['debt', '💳', 'الديون', 'أولوية التسديد'], ['inst', '🗓️', 'الأقساط', 'ثقلها وجدولها'], ['recv', '🤲', 'الي اطلبهم', 'مطالباتك'], ['vault', '🏦', 'المخزن والواردات', 'رصيدك ودخلك']];
+    const rows = [['all', '📚', 'كل حساباتي', 'تحليل شامل وخطة'], ['exp', '🧾', 'المصاريف', 'وين تروح فلوسك وكيف توفر'], ['debt', '💳', 'الديون', 'أولوية التسديد'], ['inst', '🗓️', 'الأقساط', 'ثقلها وجدولها'], ['recv', '🤲', 'الي اطلبهم', 'مطالباتك']];
     return `${bk()}<div class="card"><h3>🤖 المساعد الذكي <small>Gemini</small></h3><div class="mut sm" style="margin-bottom:8px">اختر أي جزء تريد تحليله، أو اسأل سؤالك الخاص. وتكدر تصوّر فاتورة أو تكتب مصاريفك من زر +.</div>${rows.map(r => `<button class="lrow" style="width:100%;text-align:start" data-ai="${r[0]}"><div class="ic">${r[1]}</div><div class="grow"><div class="tt">${r[2]}</div><div class="ds">${r[3]}</div></div><span class="chev">‹</span></button>`).join('')}</div><div id="aist"></div>`;
   },
   bind(v) {
@@ -61,7 +61,6 @@ F.pages.settings = {
     return `${bk()}<div class="card"><h3>👤 عام</h3><div class="field"><label>الاسم (يطلع بالواجهة)</label><input class="inp" id="sn" maxlength="40" value="${esc(c.name)}"></div>
       <div class="field"><label>أنبّهني قبل الموعد بـ (أيام)</label><div class="stepper"><button type="button" data-sa="-1">−</button><input id="sd" inputmode="numeric" value="${c.alertDays}"><button type="button" data-sa="1">+</button></div></div><button class="btn pri blk" id="ssave">حفظ</button></div>
     <div class="card"><div class="row spread" style="margin-bottom:6px"><h3 style="margin:0">🧾 فروع المصاريف</h3><button class="btn sm pri" data-cadd="1">+ فرع</button></div>${c.cats.map(x => `<button class="fcard" style="width:100%;text-align:start" data-ce="${esc(x.id)}"><div class="ic2" style="background:${F.catColor(x.id)}">${x.e}</div><div class="grow"><b>${esc(x.n)}</b></div><span class="chev">‹</span></button>`).join('')}</div>
-    <div class="card"><div class="row spread" style="margin-bottom:6px"><h3 style="margin:0">🪙 مصادر الدخل</h3><button class="btn sm pri" data-sadd="1">+ مصدر</button></div>${c.srcs.map(x => `<button class="fcard" style="width:100%;text-align:start" data-se="${esc(x.id)}"><div class="ic2" style="background:#166534">${x.e}</div><div class="grow"><b>${esc(x.n)}</b></div><span class="chev">‹</span></button>`).join('') || '<div class="empty sm">ماكو مصادر</div>'}</div>
     <div class="card"><h3>💾 نسخة احتياطية</h3><div class="mut sm" style="margin-bottom:10px">حمّل نسخة من كل بياناتك، أو استرجعها.</div><div class="grid2"><button class="btn" id="sbk">تنزيل نسخة</button><button class="btn" id="srs">استرجاع نسخة</button></div></div>
     <div class="card"><button class="btn red blk" id="slo">تسجيل خروج</button></div>`;
   },

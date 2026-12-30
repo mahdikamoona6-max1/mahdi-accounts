@@ -5,7 +5,7 @@ const F = window.FIT, esc = F.esc, fmt = F.iqd, K = F.KINDS;
 const inR = (d, f, t) => (!f || d >= f) && (!t || d <= t);
 const dm = d => d ? d.split('-').reverse().join('/') : '';
 const TITLES = { exp: 'كشف المصروفات', inc: 'كشف الواردات', debt: 'كشف الديون', inst: 'كشف الأقساط', recv: 'كشف المبالغ المطلوبة (الي اطلبهم)', vault: 'كشف حركة المخزن', all: 'كشف الحسابات الكلي' };
-F.REPORT_TYPES = [['exp', '🧾 المصروفات'], ['debt', '💳 الديون'], ['inst', '🗓️ الأقساط'], ['recv', '🤲 الي اطلبهم'], ['inc', '🪙 الواردات'], ['vault', '🏦 حركة المخزن'], ['all', '📚 كشف كلي']];
+F.REPORT_TYPES = [['exp', '🧾 المصروفات'], ['debt', '💳 الديون'], ['inst', '🗓️ الأقساط'], ['recv', '🤲 الي اطلبهم'], ['all', '📚 كشف كلي']];
 
 function expSections(f, t) {
   const l = F.allEntries('x').filter(x => inR(x.d, f, t)).sort((a, b) => a.d < b.d ? -1 : 1), tot = F.sum(l), by = {};
@@ -39,7 +39,7 @@ F.reportData = (type, f, t) => {
   const per = f || t ? `من ${f ? dm(f) : 'البداية'} إلى ${t ? dm(t) : 'اليوم'}` : 'كل الفترات';
   let d;
   if (type === 'exp') d = expSections(f, t); else if (type === 'inc') d = incSections(f, t); else if (type === 'vault') d = vaultSections(f, t); else if (type === 'debt' || type === 'inst' || type === 'recv') d = itemSections(type, f, t);
-  else { const a = expSections(f, t), b = incSections(f, t), v = vaultSections(f, t), tt = F.totals(); d = { sum: [['رصيد المخزن الحالي', fmt(F.vault().bal) + ' د.ع'], ['واردات الفترة', fmt(F.sum(F.allEntries('i').filter(x => inR(x.d, f, t)))) + ' د.ع'], ['مصاريف الفترة', fmt(F.sum(F.allEntries('x').filter(x => inR(x.d, f, t)))) + ' د.ع'], ['الدين الكلي (دين + قسط)', fmt(tt.debt_all) + ' د.ع'], ['المطلوب لي', fmt(tt.recv.remain) + ' د.ع']].concat(tt.debt_all_u || tt.recv.u.remain ? [['الدين الكلي بالدولار', '$' + fmt(tt.debt_all_u)], ['المطلوب لي بالدولار', '$' + fmt(tt.recv.u.remain)]] : []), secs: [a.secs[0], b.secs[0]].concat(itemSections('debt', f, t).secs.slice(0, 1), itemSections('inst', f, t).secs.slice(0, 1), itemSections('recv', f, t).secs.slice(0, 1), v.secs), csv: a.csv.concat([[], ['--- واردات ---']], b.csv, [[], ['--- حركة المخزن ---']], v.csv) }; }
+  else { const a = expSections(f, t), b = incSections(f, t), v = vaultSections(f, t), tt = F.totals(); d = { sum: [['رصيد المخزن الحالي', fmt(F.vault().bal) + ' د.ع'], ['واردات الفترة', fmt(F.sum(F.allEntries('i').filter(x => inR(x.d, f, t)))) + ' د.ع'], ['مصاريف الفترة', fmt(F.sum(F.allEntries('x').filter(x => inR(x.d, f, t)))) + ' د.ع'], ['الدين الكلي (دين + قسط)', fmt(tt.debt_all) + ' د.ع'], ['المطلوب لي', fmt(tt.recv.remain) + ' د.ع']].concat(tt.debt_all_u || tt.recv.u.remain ? [['الدين الكلي بالدولار', '$' + fmt(tt.debt_all_u)], ['المطلوب لي بالدولار', '$' + fmt(tt.recv.u.remain)]] : []), secs: [a.secs[0]].concat(itemSections('debt', f, t).secs.slice(0, 1), itemSections('inst', f, t).secs.slice(0, 1), itemSections('recv', f, t).secs.slice(0, 1)), csv: a.csv }; }
   return { title: TITLES[type], period: per, type, sum: d.sum, secs: d.secs, csv: d.csv };
 };
 

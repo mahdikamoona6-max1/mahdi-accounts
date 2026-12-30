@@ -136,7 +136,6 @@ document.addEventListener('click', e => {
 F.fabMenu = () => {
   const items = [
     ['🧾', 'مصروف جديد', 'سجّل مصروف بسرعة', 'exp'], ['📷', 'مصروف من صورة فاتورة', 'صوّر الفاتورة والذكاء يقرأها', 'photo'], ['✍️', 'اكتب مصاريفك', 'مثل: بانزين ٢٠ الف وكوفي ٣ الاف', 'text'],
-    ['🪙', 'وارد للمخزن', 'دخل أو أي مبلغ يدخل المخزن', 'inc'],
     ['💳', 'دين جديد', 'مبلغ كلي وتقسيمه على أشهر', 'debt'], ['🗓️', 'قسط جديد', 'مبلغ كلي وتقسيمه على أشهر', 'inst'], ['🤲', 'مطلوب جديد', 'مبلغ عند شخص تريد تسترجعه', 'recv'],
     ['✅', 'تسديد / استلام', 'سدّد دين أو قسط أو استلم مطلوب', 'pay']];
   const sh = F.sheet(`<h2>شنو تريد تضيف؟</h2>${items.map(i => `<button class="lrow" style="width:100%;text-align:start" data-fa="${i[3]}"><div class="ic">${i[0]}</div><div class="grow"><div class="tt">${i[1]}</div><div class="ds">${i[2]}</div></div><span class="chev">‹</span></button>`).join('')}`);
