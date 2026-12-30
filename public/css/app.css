@@ -162,3 +162,8 @@ input[type=date].inp{direction:ltr;min-height:50px}
 .expchip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;border-radius:16px;border:1px solid var(--line);background:rgba(251,191,36,.1);color:var(--tx);font:inherit;line-height:1.15}
 .expchip .ei{font-size:1.25rem}.expchip .et{display:flex;flex-direction:column;text-align:start}.expchip b{font-size:.98rem;color:var(--amb2)}.expchip small{font-size:.64rem;color:var(--mut)}
 .hbtns{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+.toprow{display:grid;grid-template-columns:1.45fr 1fr;gap:10px;align-items:stretch;margin-bottom:14px}.toprow .tree{margin-bottom:0;min-width:0}
+.toprow .hero .big{font-size:1.55rem}.toprow .hero .big small{font-size:.7rem!important}.toprow .bcard b{font-size:1rem!important}
+.exptile{display:flex!important;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;margin:0!important;min-width:0;background:linear-gradient(160deg,rgba(251,191,36,.28),rgba(249,115,22,.16));border-color:rgba(251,191,36,.4)}
+.exptile .ei{font-size:3.1rem;line-height:1}.exptile .et2{font-size:1.45rem;font-weight:800;color:var(--amb2);line-height:1.1}
