@@ -155,6 +155,13 @@ function upgradeDmy(el) {
     get() { let iso = F.dmyParse(nativeVal.get.call(el)); const mx = el.getAttribute('data-max'); if (iso && mx && iso > mx) iso = mx; return iso; },
     set(v) { nativeVal.set.call(el, /^\d{4}-\d{2}-\d{2}$/.test(v) ? F.dmy(v) : (v || '')); }
   });
+  if (el.parentNode && !el.closest('.dmyw')) {
+    const w = document.createElement('div'); w.className = 'dmyw'; el.parentNode.insertBefore(w, el); w.appendChild(el);
+    const cb = document.createElement('div'); cb.className = 'dmycal'; cb.innerHTML = '<span aria-hidden="true">📅</span><input type="date" class="dpk" aria-label="تقويم" tabindex="-1">'; w.appendChild(cb);
+    const pk = cb.querySelector('input'); const mx = el.getAttribute('data-max'); if (mx) pk.max = mx; pk.min = '2000-01-01';
+    pk.addEventListener('focus', () => { const v = el.value; if (v) pk.value = v; });
+    pk.addEventListener('change', () => { if (pk.value) { el.value = pk.value; el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('input', { bubbles: true })); } });
+  }
   el.addEventListener('input', () => { const raw = nativeVal.get.call(el), d = raw.replace(/[^\d]/g, '').slice(0, 8); let o = d.slice(0, 2); if (d.length > 2) o += '/' + d.slice(2, 4); if (d.length > 4) o += '/' + d.slice(4); if (o !== raw) nativeVal.set.call(el, o); if (d.length === 8 && F.dmyParse(o)) el.dispatchEvent(new Event('change', { bubbles: true })); });
   el.addEventListener('blur', () => { const raw = nativeVal.get.call(el); if (raw && !F.dmyParse(raw)) { el.classList.add('bad'); F.toast && F.toast('التاريخ غلط. اكتبه يوم/شهر/سنة مثل 25/01/2027'); nativeVal.set.call(el, ''); setTimeout(() => el.classList.remove('bad'), 1500); } });
 }
