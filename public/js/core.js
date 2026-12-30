@@ -154,10 +154,14 @@ FIT.nextDue = it => { // أقرب موعد غير مسدد
   return it.due ? { due: it.due, amt: FIT.remain(it) } : null;
 };
 FIT.lateRows = it => { const s = FIT.sched(it); return s ? s.filter(r => r.st === 'late') : []; };
+FIT.isUsd = it => !!it && it.cur === 'USD';
+FIT.cfmt = (it, n) => (FIT.isUsd(it) ? '$' : '') + FIT.iqd(n);
+FIT.rate = () => FIT.cfg().rate || 1500;
+FIT.pRate = (it, p) => FIT.isUsd(it) ? ((p && p.rate) || it.rate || FIT.rate()) : 1;
 FIT.totals = () => {
-  const o = {};
-  for (const k of ['debt', 'inst', 'recv']) { const l = FIT.items(k); o[k] = { remain: FIT.sum(l, FIT.remain), paid: FIT.sum(l, FIT.paid), total: FIT.sum(l, x => x.total || 0), n: l.filter(x => FIT.remain(x) > 0).length, all: l.length }; }
-  o.debt_all = o.debt.remain + o.inst.remain; return o;
+  const o = {}, agg = a => ({ remain: FIT.sum(a, FIT.remain), paid: FIT.sum(a, FIT.paid), total: FIT.sum(a, x => x.total || 0) });
+  for (const k of ['debt', 'inst', 'recv']) { const l = FIT.items(k); o[k] = Object.assign(agg(l.filter(x => !FIT.isUsd(x))), { n: l.filter(x => FIT.remain(x) > 0).length, all: l.length, u: agg(l.filter(FIT.isUsd)) }); }
+  o.debt_all = o.debt.remain + o.inst.remain; o.debt_all_u = o.debt.u.remain + o.inst.u.remain; return o;
 };
 FIT.alerts = () => {
   const cfg = FIT.cfg(), lim = cfg.alertDays == null ? 5 : cfg.alertDays, today = FIT.today(), out = [];
@@ -165,7 +169,7 @@ FIT.alerts = () => {
     const nd = FIT.nextDue(it); if (!nd) continue; const days = FIT.diffDays(today, nd.due);
     if (days > lim) continue;
     const late = FIT.lateRows(it).length;
-    out.push({ kind: k, id: it.id, title: it.title, who: it.who, due: nd.due, days, amt: nd.amt, late, sev: days < 0 ? 'bad' : 'warn' });
+    out.push({ kind: k, cur: it.cur === 'USD' ? 'USD' : 'IQD', id: it.id, title: it.title, who: it.who, due: nd.due, days, amt: nd.amt, late, sev: days < 0 ? 'bad' : 'warn' });
   }
   return out.sort((a, b) => a.days - b.days);
 };
@@ -175,7 +179,7 @@ FIT.ledger = () => {
   const L = [];
   FIT.allEntries('i').forEach(x => L.push({ t: 'in', d: x.d, amt: x.amt, id: x.id, ttl: FIT.srcName(x.src).n, ic: FIT.srcName(x.src).e, note: x.note, src: x.src, at: x.at || 0 }));
   FIT.allEntries('x').forEach(x => { const c = FIT.cat(x.cat); L.push({ t: 'exp', d: x.d, amt: -x.amt, id: x.id, ttl: c.n, ic: c.e, note: x.note, at: x.at || 0, img: !!x.img }); });
-  for (const k of ['debt', 'inst', 'recv']) for (const it of FIT.items(k)) (it.pays || []).forEach(p => L.push({ t: k, d: p.d, amt: k === 'recv' ? p.amt : -p.amt, id: p.id, item: it.id, ttl: (k === 'recv' ? 'استلام من ' : 'تسديد ') + (it.title || ''), ic: FIT.KINDS[k].e, note: p.note, at: p.at || 0 }));
+  for (const k of ['debt', 'inst', 'recv']) for (const it of FIT.items(k)) (it.pays || []).forEach(p => { const r = FIT.pRate(it, p), a = Math.round(p.amt * r); L.push({ t: k, d: p.d, amt: k === 'recv' ? a : -a, id: p.id, item: it.id, ttl: (k === 'recv' ? 'استلام من ' : 'تسديد ') + (it.title || ''), ic: FIT.KINDS[k].e, note: FIT.isUsd(it) ? ('$' + FIT.iqd(p.amt) + ' × ' + FIT.iqd(r) + (p.note ? ' · ' + p.note : '')) : p.note, at: p.at || 0 }); });
   return L.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : (b.at || 0) - (a.at || 0));
 };
 FIT.vault = () => { const L = FIT.ledger(); const inn = FIT.sum(L.filter(x => x.amt > 0), x => x.amt), out = -FIT.sum(L.filter(x => x.amt < 0), x => x.amt); return { in: inn, out, bal: inn - out }; };
@@ -185,7 +189,7 @@ FIT.aiData = scope => {
   const today = FIT.today(), cur = ym(today), data = { today, currency: 'IQD' };
   const monthsBack = n => { const a = []; for (let i = 0; i < n; i++) a.push(FIT.addMonths(cur, -i)); return a; };
   const expSummary = () => monthsBack(3).map(m => { const l = FIT.exps(m), by = {}; l.forEach(x => { const n = FIT.cat(x.cat).n; by[n] = (by[n] || 0) + x.amt; }); return { month: m, total: FIT.sum(l), count: l.length, by_category: by, biggest: l.slice().sort((a, b) => b.amt - a.amt).slice(0, 6).map(x => ({ d: x.d, amt: x.amt, cat: FIT.cat(x.cat).n, note: x.note || '' })) }; });
-  const itemSummary = k => FIT.items(k).filter(x => FIT.remain(x) > 0 || k === 'recv').map(it => { const nd = FIT.nextDue(it), s = FIT.sched(it); return { title: it.title, who: it.who || '', total: it.total, paid: FIT.paid(it), remaining: FIT.remain(it), months: it.months || 0, monthly: s ? s[0].amt : null, next_due: nd ? nd.due : null, next_amount: nd ? nd.amt : null, late_months: FIT.lateRows(it).length, note: it.note || '' }; });
+  const itemSummary = k => FIT.items(k).filter(x => FIT.remain(x) > 0 || k === 'recv').map(it => { const nd = FIT.nextDue(it), s = FIT.sched(it); return { title: it.title, who: it.who || '', currency: it.cur === 'USD' ? 'USD' : 'IQD', total: it.total, paid: FIT.paid(it), remaining: FIT.remain(it), months: it.months || 0, monthly: s ? s[0].amt : null, next_due: nd ? nd.due : null, next_amount: nd ? nd.amt : null, late_months: FIT.lateRows(it).length, note: it.note || '' }; });
   const incSummary = () => monthsBack(3).map(m => { const l = FIT.incs(m), by = {}; l.forEach(x => { const n = FIT.srcName(x.src).n; by[n] = (by[n] || 0) + x.amt; }); return { month: m, total: FIT.sum(l), by_source: by }; });
   const v = FIT.vault(), t = FIT.totals();
   if (scope === 'exp' || scope === 'all') data.expenses = expSummary();
@@ -193,7 +197,7 @@ FIT.aiData = scope => {
   if (scope === 'inst' || scope === 'all') data.installments = itemSummary('inst');
   if (scope === 'recv' || scope === 'all') data.owed_to_me = itemSummary('recv');
   if (scope === 'vault' || scope === 'inc' || scope === 'all') { data.vault_balance = v.bal; data.vault_total_in = v.in; data.vault_total_out = v.out; data.income = incSummary(); }
-  if (scope === 'all') data.totals = { debts_remaining: t.debt.remain, installments_remaining: t.inst.remain, owed_to_me_remaining: t.recv.remain };
+  if (scope === 'all') data.totals = { debts_remaining_IQD: t.debt.remain, installments_remaining_IQD: t.inst.remain, owed_to_me_remaining_IQD: t.recv.remain, debts_remaining_USD: t.debt.u.remain, installments_remaining_USD: t.inst.u.remain, owed_to_me_remaining_USD: t.recv.u.remain, note: 'items with currency USD are in dollars; vault is in IQD' };
   return data;
 };
 })();
