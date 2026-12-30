@@ -31,7 +31,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 
 /* تحديث تلقائي: إذا نزلت نسخة جديدة يعيد تحميل التطبيق لوحده */
 (function () {
-  const ms = document.querySelector('script[src*="main.js"]'), cur = ms && (/v=(\d+)/.exec(ms.getAttribute('src')) || [])[1]; F.version = cur || '';
+  const ms = document.querySelector('script[src*="main.js"]'), cur = ms && (/v=(\d+)/.exec(ms.getAttribute('src')) || [])[1]; window.FIT.version = cur || '';
   async function chk() {
     if (!cur) return;
     try {
