@@ -199,7 +199,7 @@ F.pages.vault = {
 F.pages.more = {
   render() {
     const rows = [['reports', '📄', 'الكشوفات والتقارير', 'مصروفات، ديون، أقساط أو كشف كلي (PDF / Excel)'], ['ai', '🤖', 'المساعد الذكي (Gemini)', 'حلّل أي جزء من حساباتك'], ['settings', '⚙️', 'الإعدادات', 'الاسم، فروع المصاريف، التنبيهات']];
-    return `${hdr('المزيد', 'حساباتي', `<span class="sy ${F.sync.state}"></span>`)}<div class="card">${rows.map(r => `<button class="lrow" style="width:100%;text-align:start" data-go="${r[0]}"><div class="ic">${r[1]}</div><div class="grow"><div class="tt">${r[2]}</div><div class="ds">${r[3]}</div></div><span class="chev">‹</span></button>`).join('')}</div>`;
+    return `${hdr('المزيد', 'حساباتي', `<span class="sy ${F.sync.state}"></span>`)}<div class="card">${rows.map(r => `<button class="lrow" style="width:100%;text-align:start" data-go="${r[0]}"><div class="ic">${r[1]}</div><div class="grow"><div class="tt">${r[2]}</div><div class="ds">${r[3]}</div></div><span class="chev">‹</span></button>`).join('')}</div><div class="mut xs" style="text-align:center;margin-top:14px">حساباتي · نسخة ${esc(F.version || '?')}</div>`;
   },
   bind(v) { v.onclick = e => { const g = e.target.closest('[data-go]'); if (g) F.go(g.dataset.go); }; }
 };
