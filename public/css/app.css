@@ -177,3 +177,8 @@ input[type=date].inp{direction:ltr;min-height:50px}
 .tb .tcol{flex:1;width:100%;display:flex;align-items:flex-end;border-radius:10px;background:rgba(255,255,255,.05);overflow:hidden}.tb .tcol i{display:block;width:100%;border-radius:10px 10px 0 0;background:rgba(167,139,250,.55)}
 .tb.on .tcol i{background:linear-gradient(180deg,var(--amb2),#f97316)}.tb .tv{font-size:.62rem;color:var(--mut)}.tb.on .tv{color:var(--amb2);font-weight:700}.tb .tl{font-size:.62rem;color:var(--mut);white-space:nowrap}
 .tb .tl{white-space:normal!important;text-align:center;line-height:1.15;min-height:2.3em}
+/* بلاطة المصروفات: شبه مربعة مثل بقية البلاطات */
+.exptile{align-self:start}.exptile .et-top .xs{display:none}
+.exptile .ei{font-size:1.5rem!important}.exptile .et2{font-size:1.25rem!important}
+.exptile .et-top{padding:10px 6px 8px!important;gap:3px!important}.exptile .et-rcv{padding:8px 6px 10px!important;gap:3px!important}
+.exptile .et3{font-size:1rem!important}
