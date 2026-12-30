@@ -126,13 +126,13 @@ F.openInc = e => {
 /* ---------- دين / قسط / مطلوب ---------- */
 F.openItem = (kind, it) => {
   const kd = K[kind], isR = kind === 'recv', st = { img: (it && it.img) || '' }, nm = new Date(), def = F.dstr(new Date(nm.getFullYear(), nm.getMonth() + 1, nm.getDate()));
-  const months0 = it ? (it.months || 0) : (kind === 'inst' ? 12 : 0);
+  const months0 = it ? (it.months || 0) : (kind === 'inst' ? 12 : kind === 'debt' ? 6 : 0);
   const sh = F.sheet(`<h2>${it ? 'تعديل ' : ''}${it ? kd.n : kd.add}</h2>
     <div class="field"><label>${kind === 'inst' ? 'اسم القسط (مثلاً: قسط السيارة)' : isR ? 'عنوان (مثلاً: سلفة علي)' : 'اسم الدين (مثلاً: دين المحل)'}</label><input class="inp" id="it1" maxlength="60" value="${esc((it && it.title) || '')}"></div>
     <div class="field"><label>${isR ? 'الشخص اللي عليه المبلغ' : 'الجهة / الشخص (لمن الدين)'}</label><input class="inp" id="it2" maxlength="60" value="${esc((it && it.who) || '')}"></div>
     ${amtField('it3', (it && it.total) || '', isR ? 'المبلغ الكلي المطلوب' : 'المبلغ الكلي')}
-    <div class="field"><label>${isR ? 'تقسيم الاسترجاع على كم شهر (0 = بدون تقسيم)' : kind === 'inst' ? 'عدد الأشهر' : 'تقسيم على كم شهر (0 = بدون تقسيم)'}</label><div class="stepper"><button type="button" data-st="-1">−</button><input id="it4" inputmode="numeric" value="${months0}"><button type="button" data-st="1">+</button></div><div class="mut xs" id="it4h" style="text-align:center;margin-top:6px"></div></div>
-    <div id="itS"><div class="field"><label>تاريخ أول قسط</label><input class="inp n" type="date" id="it5" value="${esc((it && it.start) || def)}"></div></div>
+    <div class="field"><label>${isR ? 'تقسيم الاسترجاع على كم شهر (0 = بدون تقسيم)' : kind === 'inst' ? 'عدد الأشهر' : 'تقسيم على كم شهر (0 = بدون تقسيم)'}</label><div class="chips" id="it4c" style="margin-bottom:8px">${[[0, 'حر'], [3, '٣'], [6, '٦'], [9, '٩'], [12, '١٢'], [18, '١٨'], [24, '٢٤']].map(c => `<button type="button" class="pill" data-mc="${c[0]}">${c[1]}${c[0] ? ' شهر' : ''}</button>`).join('')}</div><div class="stepper"><button type="button" data-st="-1">−</button><input id="it4" inputmode="numeric" value="${months0}"><button type="button" data-st="1">+</button></div><div class="mut xs" id="it4h" style="text-align:center;margin-top:6px"></div></div>
+    <div id="itS"><div class="field"><label>${isR ? 'تاريخ أول استلام' : 'تاريخ أول تسديد'} (من هنا أحسب موعد كل شهر)</label><input class="inp n" type="date" id="it5" value="${esc((it && it.start) || def)}"><div class="mut xs" id="itP" style="margin-top:8px;line-height:1.9"></div></div></div>
     <div id="itD"><div class="field"><label>موعد التسديد (اختياري)</label><input class="inp n" type="date" id="it6" value="${esc((it && it.due) || '')}"></div></div>
     ${dateField('it7', (it && it.date) || F.today(), { label: 'تاريخ ' + (isR ? 'إعطاء المبلغ' : 'أخذ الدين') })}
     <div class="field"><label>ملاحظات</label><textarea class="inp" id="it8" rows="2" maxlength="400">${esc((it && it.note) || '')}</textarea></div>
@@ -140,7 +140,8 @@ F.openItem = (kind, it) => {
     ${it ? '' : `<label class="chkrow"><input type="checkbox" id="it9"> <span>${isR ? 'اخصم المبلغ من المخزن (أعطيته من المخزن)' : 'أضف المبلغ للمخزن (استلمته نقداً)'}</span></label>`}
     <div class="grid2" style="margin-top:10px"><button class="btn pri" id="its">حفظ</button><button class="btn" id="itc">إلغاء</button></div>`);
   bindAmt(sh); bindDate(sh); drawPhoto(sh, st, null);
-  const upd = () => { const n = Math.max(0, Math.round(num($('#it4', sh).value))), t = num($('#it3', sh).value); $('#itS', sh).classList.toggle('hide', n < 1); $('#itD', sh).classList.toggle('hide', n >= 1); $('#it4h', sh).textContent = n >= 1 && t ? `القسط الشهري ≈ ${fmt(t / n)} د.ع` : n < 1 ? 'بدون تقسيم: دفعة وحدة أو دفعات حرة' : ''; };
+  const upd = () => { const n = Math.max(0, Math.round(num($('#it4', sh).value))), t = num($('#it3', sh).value); $('#itS', sh).classList.toggle('hide', n < 1); $('#itD', sh).classList.toggle('hide', n >= 1); F.$$('[data-mc]', sh).forEach(b => b.classList.toggle('on', parseInt(b.dataset.mc, 10) === n)); const sd = $('#it5', sh).value; $('#itP', sh).innerHTML = n >= 1 && sd ? (() => { const pick = n <= 4 ? [...Array(n).keys()] : [0, 1, 2, n - 1], ps = t ? t / n : 0; return pick.map((i, k) => (k === 3 && n > 4 ? '… ' : '') + `<b>${i + 1}</b>: ${F.dateShort(F.dueDate(sd, i))}`).join(' · ') + (ps ? ` — كل شهر ≈ ${fmt(ps)} د.ع` : ''); })() : ''; $('#it4h', sh).textContent = n >= 1 && t ? `القسط الشهري ≈ ${fmt(t / n)} د.ع` : n < 1 ? 'بدون تقسيم: دفعة وحدة أو دفعات حرة' : ''; };
+  F.$$('[data-mc]', sh).forEach(b => b.onclick = () => { $('#it4', sh).value = b.dataset.mc; upd(); });
   F.$$('[data-st]', sh).forEach(b => b.onclick = () => { $('#it4', sh).value = Math.max(0, Math.min(240, Math.round(num($('#it4', sh).value)) + parseInt(b.dataset.st, 10))); upd(); });
   sh.addEventListener('input', upd); upd();
   $('#itc', sh).onclick = () => F.closeSheet();
