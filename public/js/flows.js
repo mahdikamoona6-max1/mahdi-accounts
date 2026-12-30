@@ -1,0 +1,210 @@
+/* الشاشات السفلية: إضافة وتعديل المصاريف والواردات والديون والتسديد والذكاء الاصطناعي */
+(function () {
+'use strict';
+const F = window.FIT, $ = F.$, esc = F.esc, fmt = F.iqd, num = F.num, K = F.KINDS, M = F.M;
+
+/* ---------- أدوات ---------- */
+function compress(file, max, q) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { let w = img.naturalWidth, h = img.naturalHeight; const s = Math.min(1, max / Math.max(w, h)); w = Math.round(w * s); h = Math.round(h * s); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q || .7)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); }; img.src = url;
+  });
+}
+function pickImage() {
+  return new Promise(res => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-999px;opacity:0';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); res(f || null); };
+    inp.addEventListener('cancel', () => { inp.remove(); res(null); });
+    document.body.append(inp); inp.click();
+  });
+}
+const amtField = (id, val, label) => `<div class="field"><label>${label}</label><div class="row" style="gap:8px"><input class="inp n amt" id="${id}" inputmode="decimal" placeholder="0" value="${val ? esc(val) : ''}" autocomplete="off"><button class="btn sm" type="button" data-k3="${id}" aria-label="ثلاث اصفار">+٠٠٠</button></div><div class="mut xs" id="${id}h" style="margin-top:4px;min-height:1.2em"></div></div>`;
+function bindAmt(sh) {
+  F.$$('input.amt', sh).forEach(i => { const h = $('#' + i.id + 'h', sh), up = () => { const n = num(i.value); h.textContent = n ? fmt(n) + ' دينار' : ''; }; i.addEventListener('input', up); up(); });
+  F.$$('[data-k3]', sh).forEach(b => b.onclick = () => { const i = $('#' + b.dataset.k3, sh); i.value = (i.value || '1') + '000'; i.dispatchEvent(new Event('input')); i.focus(); });
+}
+const dateField = (id, val, o) => { o = o || {}; const t = F.today(); return `<div class="field"><label>${o.label || 'التاريخ'}</label>${o.chips === false ? '' : `<div class="chips" style="margin-bottom:8px">${[[0, 'اليوم'], [1, 'أمس'], [2, 'قبل يومين']].map(c => `<button type="button" class="pill ${val === F.addDays(t, -c[0]) ? 'on' : ''}" data-dc="${id}|${c[0]}">${c[1]}</button>`).join('')}</div>`}<input class="inp n" type="date" id="${id}" value="${val || ''}" ${o.future ? '' : `max="${t}"`}></div>`; };
+function bindDate(sh) {
+  F.$$('[data-dc]', sh).forEach(b => b.onclick = () => { const [id, n] = b.dataset.dc.split('|'); $('#' + id, sh).value = F.addDays(F.today(), -n); F.$$(`[data-dc^="${id}|"]`, sh).forEach(x => x.classList.toggle('on', x === b)); });
+  F.$$('input[type=date]', sh).forEach(i => i.addEventListener('change', () => F.$$(`[data-dc^="${i.id}|"]`, sh).forEach(x => x.classList.toggle('on', F.addDays(F.today(), -x.dataset.dc.split('|')[1]) === i.value))));
+}
+const photoField = st => `<div class="field"><label>صورة (اختياري)</label><div id="phBox"></div></div>`;
+function drawPhoto(sh, st, onRead) {
+  const b = $('#phBox', sh); if (!b) return;
+  b.innerHTML = st.img ? `<div class="row" style="gap:10px;align-items:flex-start"><img src="${esc(st.img)}" class="thumb" style="max-height:120px" id="phImg" alt=""><div class="col" style="display:grid;gap:8px"><button class="btn sm" type="button" id="phDel">✕ إزالة</button>${onRead ? '<button class="btn sm pri" type="button" id="phRead">🔍 اقرأها بالذكاء</button>' : ''}</div></div>` : `<button class="btn blk" type="button" id="phAdd">📎 إرفاق صورة (فاتورة / وصل)</button>`;
+  const add = $('#phAdd', b); if (add) add.onclick = async () => { const f = await pickImage(); if (!f) return; try { st.img = await compress(f, 640, .6); st.big = await compress(f, 1000, .7); drawPhoto(sh, st, onRead); } catch (e) { F.toast('تعذر قراءة الصورة'); } };
+  const del = $('#phDel', b); if (del) del.onclick = () => { st.img = ''; st.big = ''; drawPhoto(sh, st, onRead); };
+  const rd = $('#phRead', b); if (rd) rd.onclick = () => onRead();
+  const im = $('#phImg', b); if (im) im.onclick = () => F.zoomImg(st.img);
+}
+F.zoomImg = src => { const sh = F.sheet(`<img src="${esc(src)}" style="width:100%;border-radius:16px" alt="">`); return sh; };
+
+/* ---------- الذكاء الاصطناعي: نداء الخادم ---------- */
+const AIERR = { 401: 'انتهت الجلسة، سجّل دخول من جديد', 413: 'الصورة أو البيانات كبيرة', 429: 'طلبات كثيرة، انتظر دقيقة', 503: 'مفتاح Gemini غير مضاف بالموقع (GEMINI_API_KEY)' };
+F.ai = async body => {
+  let last;
+  for (let i = 0; i < 2; i++) {
+    try { return await F.api('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ today: F.today(), cats: F.cfg().cats.map(c => ({ id: c.id, n: c.n })) }, body)) }); }
+    catch (e) { last = e; if (e.status === 401 || e.status === 503 || e.status === 413 || e.status === 400) break; await new Promise(r => setTimeout(r, 700)); }
+  }
+  const b = last.body || {}; const err = new Error(AIERR[last.status] || ('صار خطأ بالتحليل' + (b.st ? ' (' + b.st + ')' : ''))); err.status = last.status; throw err;
+};
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n').map(l => /^\s*[-•]\s+/.test(l) ? `<div class="mdli">• ${l.replace(/^\s*[-•]\s+/, '')}</div>` : l.trim() ? `<p style="margin:6px 0">${l}</p>` : '').join('');
+const busy = msg => F.sheet(`<div class="empty" style="padding:38px 0"><div class="spin"></div><div style="margin-top:12px">${msg}</div></div>`);
+
+/* ---------- مصروف ---------- */
+F.openExp = (e, pre) => {
+  const st = { cat: (e && e.cat) || (pre && pre.cat) || '', img: (e && e.img) || (pre && pre.img) || '', big: (pre && pre.big) || '' }, d0 = (e && e.d) || (pre && pre.d) || F.today(), cats = F.cfg().cats;
+  const sh = F.sheet(`<h2>${e ? 'تعديل مصروف' : 'مصروف جديد'}</h2>${pre && pre.msg ? `<div class="alert warn"><div class="ai">🤖</div><div><b>${esc(pre.msg)}</b><span>راجع البيانات وعدّلها إذا لزم</span></div></div>` : ''}
+    ${amtField('xa', (e && e.amt) || (pre && pre.amt) || '', 'المبلغ (دينار)')}
+    <div class="field"><label>الفرع</label><div class="cgrid">${cats.map(c => `<button type="button" class="ctile ${st.cat === c.id ? 'sel' : ''}" style="background:${F.catColor(c.id)}" data-c="${esc(c.id)}"><span>${c.e}</span><b>${esc(c.n)}</b></button>`).join('')}</div></div>
+    ${dateField('xd', d0)}
+    <div class="field"><label>ملاحظة (اختياري)</label><input class="inp" id="xn" maxlength="120" value="${esc((e && e.note) || (pre && pre.note) || '')}" placeholder="مثلاً: تعبئة كاملة"></div>
+    ${photoField()}
+    <div class="grid2" style="margin-top:6px"><button class="btn pri" id="xs">حفظ</button>${e ? '<button class="btn red" id="xdel">حذف</button>' : '<button class="btn" id="xc">إلغاء</button>'}</div>`);
+  bindAmt(sh); bindDate(sh);
+  const read = async () => { if (!st.big && !st.img) return; const b2 = busy('الذكاء الاصطناعي يقرأ الفاتورة...'); try { const r = await F.ai({ kind: 'receipt', images: [st.big || st.img] }); F.closeSheet(true); F.openExp(e, { amt: r.amount || '', cat: r.cat || st.cat, d: r.date || d0, note: [r.merchant, r.note].filter(Boolean).join(' - '), img: st.img, big: st.big, msg: r.amount ? 'قرأ الذكاء الفاتورة' : 'ما لقى مبلغ واضح بالصورة' }); } catch (er) { F.closeSheet(true); F.toast(er.message); F.openExp(e, { img: st.img, big: st.big, amt: num($('#xa') && $('#xa').value) || '' }); } };
+  drawPhoto(sh, st, read);
+  F.$$('[data-c]', sh).forEach(b => b.onclick = () => { st.cat = b.dataset.c; F.$$('.ctile', sh).forEach(x => x.classList.toggle('sel', x === b)); });
+  $('#xs', sh).onclick = () => {
+    const amt = num($('#xa', sh).value); if (!(amt > 0)) return F.toast('اكتب المبلغ'); if (!st.cat) return F.toast('اختر الفرع'); const d = $('#xd', sh).value; if (!d) return F.toast('اختر التاريخ');
+    F.upsert('x', { id: (e && e.id) || F.uid(), d, amt, cat: st.cat, note: $('#xn', sh).value.trim(), img: st.img || undefined, src: (e && e.src) || (pre && pre.msg ? 'ai' : undefined), at: (e && e.at) || Date.now(), t: (e && e.t) || Date.now(), ref: e && e.ref });
+    F.closeSheet(); F.toast(e ? 'تم التعديل' : 'تمت إضافة المصروف' + (d !== F.today() ? ' بتاريخ ' + F.dateShort(d) : ''));
+  };
+  const c = $('#xc', sh); if (c) c.onclick = () => F.closeSheet();
+  const dl = $('#xdel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذا المصروف؟ يرجع المبلغ للمخزن.', 'حذف', true)) { F.removeEntry('x', e.id); F.toast('انحذف'); } };
+};
+F.openReceipt = async () => {
+  const f = await pickImage(); if (!f) return; let img, big;
+  try { img = await compress(f, 640, .6); big = await compress(f, 1000, .7); } catch (e) { return F.toast('تعذر قراءة الصورة'); }
+  busy('الذكاء الاصطناعي يقرأ الفاتورة...');
+  try { const r = await F.ai({ kind: 'receipt', images: [big] }); F.closeSheet(true); F.openExp(null, { amt: r.amount || '', cat: r.cat, d: r.date && r.date <= F.today() ? r.date : F.today(), note: [r.merchant, r.note].filter(Boolean).join(' - '), img, big, msg: r.amount ? 'قرأ الذكاء الفاتورة' : 'ما لقى مبلغ واضح بالصورة' }); }
+  catch (er) { F.closeSheet(true); F.toast(er.message); F.openExp(null, { img, big }); }
+};
+F.openQuick = () => {
+  const sh = F.sheet(`<h2>اكتب مصاريفك</h2><div class="mut sm" style="margin-bottom:10px">اكتب بالعامية، مثال: «بانزين ٢٠ الف وكوفي ٣ الاف وماركت ٤٥ الف». تكدر تكتب أمس أو قبل يومين.</div><div class="field"><textarea class="inp" id="qt" rows="4" maxlength="700" placeholder="اكتب مصاريفك هنا..."></textarea></div><button class="btn pri blk" id="qgo">🤖 حلّل وأضف</button>`);
+  $('#qgo', sh).onclick = async () => {
+    const text = $('#qt', sh).value.trim(); if (text.length < 2) return F.toast('اكتب شي أول');
+    $('#qgo', sh).disabled = true; $('#qgo', sh).innerHTML = '<span class="spin"></span> جاري التحليل';
+    try { const r = await F.ai({ kind: 'quick', text }); if (!r.items || !r.items.length) throw new Error('ما فهمت أي مبلغ، وضّح أكثر'); showQuick(r.items); }
+    catch (er) { F.toast(er.message); $('#qgo', sh).disabled = false; $('#qgo', sh).textContent = '🤖 حلّل وأضف'; }
+  };
+  setTimeout(() => $('#qt', sh).focus(), 250);
+};
+function showQuick(items) {
+  const cats = F.cfg().cats, other = cats.find(c => c.id === 'other') || cats[cats.length - 1];
+  const sh = F.sheet(`<h2>راجع وأضف</h2><div class="mut sm" style="margin-bottom:8px">عدّل أي سطر أو شيل علامة اللي ما تريده.</div>${items.map((i, k) => `<div class="card" style="padding:12px;margin-bottom:10px" data-r="${k}"><div class="row" style="gap:10px;margin-bottom:8px"><input type="checkbox" checked class="chk"><input class="inp n amt" style="flex:1" id="qa${k}" inputmode="decimal" value="${i.amount}"><input type="date" class="inp n" id="qd${k}" style="flex:1" max="${F.today()}" value="${i.date && i.date <= F.today() ? i.date : F.today()}"></div><div class="row" style="gap:8px"><select class="inp" id="qc${k}" style="flex:1">${cats.map(c => `<option value="${esc(c.id)}" ${c.id === (i.cat || other.id) ? 'selected' : ''}>${c.e} ${esc(c.n)}</option>`).join('')}</select><input class="inp" id="qn${k}" style="flex:1" value="${esc(i.note || '')}" placeholder="ملاحظة"></div></div>`).join('')}<div class="row spread" style="margin:8px 0"><span class="mut">المجموع</span><b id="qtot"></b></div><button class="btn pri blk" id="qsave">إضافة المحدد</button>`);
+  const tot = () => { let t = 0; items.forEach((i, k) => { if ($('[data-r="' + k + '"] .chk', sh).checked) t += num($('#qa' + k, sh).value); }); $('#qtot', sh).innerHTML = M(t) + ' د.ع'; };
+  sh.addEventListener('input', tot); sh.addEventListener('change', tot); tot();
+  $('#qsave', sh).onclick = () => {
+    let n = 0; items.forEach((i, k) => { if (!$('[data-r="' + k + '"] .chk', sh).checked) return; const amt = num($('#qa' + k, sh).value); if (amt > 0) { F.upsert('x', { id: F.uid(), d: $('#qd' + k, sh).value || F.today(), amt, cat: $('#qc' + k, sh).value, note: $('#qn' + k, sh).value.trim(), src: 'ai', at: Date.now(), t: Date.now() + k }); n++; } });
+    F.closeSheet(); F.toast(n ? `تمت إضافة ${n} مصروف` : 'ما انضاف شي');
+  };
+}
+
+/* ---------- واردات المخزن ---------- */
+F.openInc = e => {
+  const cfg = F.cfg(), srcs = [{ id: 'open', e: '🏁', n: 'رصيد افتتاحي' }].concat(cfg.srcs); let src = (e && e.src) || (cfg.srcs[0] || {}).id;
+  const sh = F.sheet(`<h2>${e ? 'تعديل وارد' : 'وارد للمخزن'}</h2>${amtField('ia', (e && e.amt) || '', 'المبلغ (دينار)')}
+    <div class="field"><label>مصدر الدخل</label><div class="chips" id="isrc" style="flex-wrap:wrap">${srcs.map(s => `<button type="button" class="pill ${src === s.id ? 'on' : ''}" data-s="${esc(s.id)}">${s.e} ${esc(s.n)}</button>`).join('')}<button type="button" class="pill" data-s="__new">➕ مصدر جديد</button></div><input class="inp hide" id="isn" maxlength="30" placeholder="اسم المصدر الجديد" style="margin-top:8px"></div>
+    ${dateField('id1', (e && e.d) || F.today())}
+    <div class="field"><label>ملاحظة (اختياري)</label><input class="inp" id="in1" maxlength="120" value="${esc((e && e.note) || '')}"></div>
+    <div class="grid2"><button class="btn pri" id="is">حفظ</button>${e ? '<button class="btn red" id="idel">حذف</button>' : '<button class="btn" id="ic">إلغاء</button>'}</div>`);
+  bindAmt(sh); bindDate(sh);
+  F.$$('[data-s]', sh).forEach(b => b.onclick = () => { src = b.dataset.s; F.$$('#isrc .pill', sh).forEach(x => x.classList.toggle('on', x === b)); $('#isn', sh).classList.toggle('hide', src !== '__new'); if (src === '__new') $('#isn', sh).focus(); });
+  $('#is', sh).onclick = () => {
+    const amt = num($('#ia', sh).value); if (!(amt > 0)) return F.toast('اكتب المبلغ'); const d = $('#id1', sh).value; if (!d) return F.toast('اختر التاريخ');
+    let sid = src; if (src === '__new') { const nm = $('#isn', sh).value.trim(); if (!nm) return F.toast('اكتب اسم المصدر'); const c = F.cfg(), ex = c.srcs.find(s => s.n === nm); sid = ex ? ex.id : 's_' + F.uid(); if (!ex) { c.srcs = c.srcs.concat([{ id: sid, e: '💵', n: nm }]); F.saveCfg(c); } }
+    F.upsert('i', { id: (e && e.id) || F.uid(), d, amt, src: sid, note: $('#in1', sh).value.trim(), at: (e && e.at) || Date.now(), t: (e && e.t) || Date.now(), ref: e && e.ref });
+    F.closeSheet(); F.toast(e ? 'تم التعديل' : 'دخل المخزن ✓');
+  };
+  const c = $('#ic', sh); if (c) c.onclick = () => F.closeSheet();
+  const dl = $('#idel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذا الوارد؟ ينقص من المخزن.', 'حذف', true)) { F.removeEntry('i', e.id); F.toast('انحذف'); } };
+};
+
+/* ---------- دين / قسط / مطلوب ---------- */
+F.openItem = (kind, it) => {
+  const kd = K[kind], isR = kind === 'recv', st = { img: (it && it.img) || '' }, nm = new Date(), def = F.dstr(new Date(nm.getFullYear(), nm.getMonth() + 1, nm.getDate()));
+  const months0 = it ? (it.months || 0) : (kind === 'inst' ? 12 : 0);
+  const sh = F.sheet(`<h2>${it ? 'تعديل ' : ''}${it ? kd.n : kd.add}</h2>
+    <div class="field"><label>${kind === 'inst' ? 'اسم القسط (مثلاً: قسط السيارة)' : isR ? 'عنوان (مثلاً: سلفة علي)' : 'اسم الدين (مثلاً: دين المحل)'}</label><input class="inp" id="it1" maxlength="60" value="${esc((it && it.title) || '')}"></div>
+    <div class="field"><label>${isR ? 'الشخص اللي عليه المبلغ' : 'الجهة / الشخص (لمن الدين)'}</label><input class="inp" id="it2" maxlength="60" value="${esc((it && it.who) || '')}"></div>
+    ${amtField('it3', (it && it.total) || '', isR ? 'المبلغ الكلي المطلوب' : 'المبلغ الكلي')}
+    <div class="field"><label>${isR ? 'تقسيم الاسترجاع على كم شهر (0 = بدون تقسيم)' : kind === 'inst' ? 'عدد الأشهر' : 'تقسيم على كم شهر (0 = بدون تقسيم)'}</label><div class="stepper"><button type="button" data-st="-1">−</button><input id="it4" inputmode="numeric" value="${months0}"><button type="button" data-st="1">+</button></div><div class="mut xs" id="it4h" style="text-align:center;margin-top:6px"></div></div>
+    <div id="itS"><div class="field"><label>تاريخ أول قسط</label><input class="inp n" type="date" id="it5" value="${esc((it && it.start) || def)}"></div></div>
+    <div id="itD"><div class="field"><label>موعد التسديد (اختياري)</label><input class="inp n" type="date" id="it6" value="${esc((it && it.due) || '')}"></div></div>
+    ${dateField('it7', (it && it.date) || F.today(), { label: 'تاريخ ' + (isR ? 'إعطاء المبلغ' : 'أخذ الدين') })}
+    <div class="field"><label>ملاحظات</label><textarea class="inp" id="it8" rows="2" maxlength="400">${esc((it && it.note) || '')}</textarea></div>
+    ${photoField()}
+    ${it ? '' : `<label class="chkrow"><input type="checkbox" id="it9"> <span>${isR ? 'اخصم المبلغ من المخزن (أعطيته من المخزن)' : 'أضف المبلغ للمخزن (استلمته نقداً)'}</span></label>`}
+    <div class="grid2" style="margin-top:10px"><button class="btn pri" id="its">حفظ</button><button class="btn" id="itc">إلغاء</button></div>`);
+  bindAmt(sh); bindDate(sh); drawPhoto(sh, st, null);
+  const upd = () => { const n = Math.max(0, Math.round(num($('#it4', sh).value))), t = num($('#it3', sh).value); $('#itS', sh).classList.toggle('hide', n < 1); $('#itD', sh).classList.toggle('hide', n >= 1); $('#it4h', sh).textContent = n >= 1 && t ? `القسط الشهري ≈ ${fmt(t / n)} د.ع` : n < 1 ? 'بدون تقسيم: دفعة وحدة أو دفعات حرة' : ''; };
+  F.$$('[data-st]', sh).forEach(b => b.onclick = () => { $('#it4', sh).value = Math.max(0, Math.min(240, Math.round(num($('#it4', sh).value)) + parseInt(b.dataset.st, 10))); upd(); });
+  sh.addEventListener('input', upd); upd();
+  $('#itc', sh).onclick = () => F.closeSheet();
+  $('#its', sh).onclick = () => {
+    const title = $('#it1', sh).value.trim(), total = num($('#it3', sh).value), months = Math.max(0, Math.min(240, Math.round(num($('#it4', sh).value))));
+    if (!title) return F.toast('اكتب الاسم'); if (!(total > 0)) return F.toast('اكتب المبلغ الكلي'); if (kind === 'inst' && months < 1) return F.toast('القسط لازم عدد أشهر');
+    if (it && total < F.paid(it)) return F.toast('المبلغ أقل من المسدد (' + fmt(F.paid(it)) + ')');
+    const o = { id: (it && it.id) || F.uid(), title, who: $('#it2', sh).value.trim(), total, months, start: months >= 1 ? ($('#it5', sh).value || def) : '', due: months < 1 ? ($('#it6', sh).value || '') : '', date: $('#it7', sh).value || F.today(), note: $('#it8', sh).value.trim(), img: st.img || undefined, pays: (it && it.pays) || [], at: (it && it.at) || Date.now() };
+    F.upsertItem(kind, o);
+    if (!it && $('#it9', sh) && $('#it9', sh).checked) { if (isR) F.upsert('x', { id: F.uid(), d: o.date, amt: total, cat: 'other', note: 'أعطيت (مطلوب): ' + title, ref: o.id, at: Date.now(), t: Date.now() }); else F.upsert('i', { id: F.uid(), d: o.date, amt: total, src: 'loan', note: title, ref: o.id, at: Date.now(), t: Date.now() }); }
+    F.closeSheet(); F.toast(it ? 'تم التعديل' : 'تمت الإضافة'); if (!it) { F.ui.dtab = kind; }
+  };
+};
+F.openPay = (itemId, payId, pre) => {
+  const it = F.findItem(itemId); if (!it) return; const kd = K[it.kind], isR = it.kind === 'recv', p = payId ? (it.pays || []).find(x => x.id === payId) : null;
+  const room = F.remain(it) + (p ? p.amt : 0), nd = F.nextDue(it);
+  const sh = F.sheet(`<h2>${p ? 'تعديل دفعة' : kd.pay}: ${esc(it.title)}</h2><div class="kv"><span class="mut">المتبقي</span><b>${M(room)} د.ع</b></div>
+    ${amtField('pa', (p && p.amt) || pre || '', isR ? 'المبلغ المستلم' : 'مبلغ التسديد')}
+    <div class="row" style="gap:8px;margin:-6px 0 12px;flex-wrap:wrap"><button type="button" class="btn sm" id="pfull">كامل المتبقي (${fmt(room)})</button>${nd && !p && F.sched(it) ? `<button type="button" class="btn sm" id="pnext">القسط (${fmt(Math.min(nd.amt, room))})</button>` : ''}</div>
+    ${dateField('pd', (p && p.d) || F.today(), { label: 'تاريخ ' + (isR ? 'الاستلام' : 'التسديد') })}
+    <div class="field"><label>ملاحظة (اختياري)</label><input class="inp" id="pn" maxlength="120" value="${esc((p && p.note) || '')}"></div>
+    <div class="mut xs" style="margin-bottom:10px">${isR ? 'المبلغ يدخل المخزن تلقائياً.' : 'المبلغ ينقص من المخزن تلقائياً.'}</div>
+    <div class="grid2"><button class="btn pri" id="ps">حفظ</button>${p ? '<button class="btn red" id="pdel">حذف الدفعة</button>' : '<button class="btn" id="pc">إلغاء</button>'}</div>`);
+  bindAmt(sh); bindDate(sh);
+  $('#pfull', sh).onclick = () => { $('#pa', sh).value = room; $('#pa', sh).dispatchEvent(new Event('input')); };
+  const pn = $('#pnext', sh); if (pn) pn.onclick = () => { $('#pa', sh).value = Math.min(nd.amt, room); $('#pa', sh).dispatchEvent(new Event('input')); };
+  $('#ps', sh).onclick = () => {
+    const amt = num($('#pa', sh).value); if (!(amt > 0)) return F.toast('اكتب المبلغ'); if (amt > room + 0.5) return F.toast('المبلغ أكبر من المتبقي (' + fmt(room) + ')'); const d = $('#pd', sh).value; if (!d) return F.toast('اختر التاريخ');
+    const cur = F.findItem(itemId), pays = (cur.pays || []).filter(x => !p || x.id !== p.id); pays.push({ id: (p && p.id) || F.uid(), d, amt, note: $('#pn', sh).value.trim(), at: (p && p.at) || Date.now() });
+    F.upsertItem(cur.kind, Object.assign({}, cur, { pays })); F.closeSheet(); F.toast(p ? 'تم التعديل' : (isR ? 'تم الاستلام ✓' : 'تم التسديد ✓') + (d !== F.today() ? ' بتاريخ ' + F.dateShort(d) : ''));
+  };
+  const c = $('#pc', sh); if (c) c.onclick = () => F.closeSheet();
+  const dl = $('#pdel', sh); if (dl) dl.onclick = async () => { if (await F.confirm('حذف هذه الدفعة؟', 'حذف', true)) { const cur = F.findItem(itemId); F.upsertItem(cur.kind, Object.assign({}, cur, { pays: (cur.pays || []).filter(x => x.id !== p.id) })); F.toast('انحذفت'); } };
+};
+F.openPayPicker = kind => {
+  const kinds = kind ? [kind] : ['debt', 'inst', 'recv'], list = [];
+  kinds.forEach(k => F.items(k).filter(x => F.remain(x) > 0).forEach(x => list.push(Object.assign({ kind: k }, x))));
+  if (!list.length) return F.toast(kind ? 'ماكو ' + K[kind].n + ' مفتوح' : 'ماكو شي مفتوح');
+  if (list.length === 1) return F.openPay(list[0].id);
+  const sh = F.sheet(`<h2>${kind ? K[kind].pay + ' — اختر' : 'اختر السجل'}</h2>${list.map(it => { const nd = F.nextDue(it); return `<button class="lrow" style="width:100%;text-align:start" data-pk="${esc(it.id)}"><div class="ic">${K[it.kind].e}</div><div class="grow"><div class="tt">${esc(it.title)}</div><div class="ds">${K[it.kind].n}${it.who ? ' · ' + esc(it.who) : ''} · متبقي ${fmt(F.remain(it))}${nd ? ' · ' + F.dueTxt(nd.due) : ''}</div></div><span class="chev">‹</span></button>`; }).join('')}`);
+  sh.onclick = e => { const b = e.target.closest('[data-pk]'); if (b) { F.closeSheet(true); F.openPay(b.dataset.pk); } };
+};
+F.openAlerts = () => {
+  const al = F.alerts();
+  const sh = F.sheet(`<h2>🔔 التنبيهات</h2>${al.map(a => `<button class="alert ${a.sev}" style="width:100%;text-align:start" data-al="${esc(a.id)}"><div class="ai">${a.sev === 'bad' ? '⏰' : '🔔'}</div><div><b>${esc(a.title)}${a.late > 1 ? ' (' + a.late + ' أقساط متأخرة)' : ''}</b><span>${K[a.kind].n} · ${a.kind === 'recv' ? 'موعد استلام' : 'موعد تسديد'} ${F.dateShort(a.due)} (${F.dueTxt(a.due)}) · ${M(a.amt)} د.ع</span></div></button>`).join('') || '<div class="empty">ماكو تنبيهات هسه ✓<div class="xs" style="margin-top:6px">أنبّهك قبل ' + F.cfg().alertDays + ' أيام من أي موعد</div></div>'}`);
+  sh.onclick = e => { const b = e.target.closest('[data-al]'); if (b) { F.closeSheet(true); F.ui.cur = b.dataset.al; F.go('item'); } };
+};
+
+/* ---------- الذكاء الاصطناعي: تحليل أي قسم ---------- */
+const SCOPES = { all: ['كل حساباتي', ['حلّل وضعي المالي كله', 'شنو أولوية التسديد؟', 'وين أقدر أوفر؟']], exp: ['المصاريف', ['وين تروح أغلب فلوسي؟', 'شنو المصاريف غير الضرورية؟', 'قارن هذا الشهر بالي قبله']], debt: ['الديون', ['رتّب لي أولوية تسديد الديون', 'كم أحتاج شهرياً حتى أخلص؟']], inst: ['الأقساط', ['هل أقساطي ثقيلة على دخلي؟', 'شنو القسط الأقرب والمتأخر؟']], recv: ['الي اطلبهم', ['منو أولوية أطالبه؟', 'لخّص لي المبالغ عند الناس']], vault: ['المخزن والواردات', ['كم يكفيني الرصيد؟', 'حلّل دخلي ومصادره']], inc: ['الواردات', ['حلّل دخلي ومصادره']] };
+F.openAI = (scope, itemId) => {
+  const item = itemId ? F.findItem(itemId) : null, sc = SCOPES[scope] || SCOPES.all;
+  const sh = F.sheet(`<h2>🤖 تحليل: ${item ? esc(item.title) : sc[0]}</h2><div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${(item ? ['حلّل هذا السجل', 'متى أخلصه لو سددت أكثر؟'] : sc[1]).map(q => `<button class="pill" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="field"><textarea class="inp" id="aq" rows="2" maxlength="400" placeholder="اكتب سؤالك (أو اتركه فاضي لتحليل عام)"></textarea></div><button class="btn pri blk" id="ago">🤖 حلّل</button><div id="aout" style="margin-top:14px"></div>`);
+  F.$$('[data-q]', sh).forEach(b => b.onclick = () => { $('#aq', sh).value = b.dataset.q; run(); });
+  const run = async () => {
+    const out = $('#aout', sh), btn = $('#ago', sh); btn.disabled = true; out.innerHTML = '<div class="empty"><div class="spin"></div><div style="margin-top:8px">جاري التحليل...</div></div>';
+    try {
+      let data; if (item) { const s = F.sched(item), nd = F.nextDue(item); data = { today: F.today(), item: { kind: K[item.kind].n, title: item.title, who: item.who, total: item.total, paid: F.paid(item), remaining: F.remain(item), months: item.months || 0, monthly: s ? s[0].amt : null, next_due: nd ? nd.due : null, late_months: F.lateRows(item).length, note: item.note || '', payments: (item.pays || []).map(p => ({ d: p.d, amt: p.amt })) }, vault_balance: F.vault().bal }; } else data = F.aiData(scope);
+      const r = await F.ai({ kind: 'insight', scope: item ? K[item.kind].n : sc[0], question: $('#aq', sh).value.trim(), data });
+      out.innerHTML = `<div class="card" style="background:var(--card2)">${md(r.answer)}</div>`;
+    } catch (er) { out.innerHTML = `<div class="alert bad"><div class="ai">⚠️</div><div><b>${esc(er.message)}</b><span>جرّب مرة ثانية</span></div></div>`; }
+    btn.disabled = false;
+  };
+  $('#ago', sh).onclick = run;
+};
+})();
