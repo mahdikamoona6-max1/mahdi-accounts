@@ -14,7 +14,7 @@ F.pages.reports = {
     return `${bk()}<div class="card"><h3>📄 الكشوفات والتقارير</h3>
       <div class="field"><label>نوع الكشف</label><div class="chips" style="flex-wrap:wrap">${F.REPORT_TYPES.map(r => `<button class="pill ${u.rtype === r[0] ? 'on' : ''}" data-rt="${r[0]}">${r[1]}</button>`).join('')}</div></div>
       <div class="field"><label>الفترة</label><div class="chips" style="flex-wrap:wrap;margin-bottom:8px">${[['m0', 'هذا الشهر'], ['m1', 'الشهر الماضي'], ['m3', 'آخر 3 أشهر'], ['y', 'هذه السنة'], ['all', 'الكل']].map(r => `<button class="pill" data-rp="${r[0]}">${r[1]}</button>`).join('')}</div>
-        <div class="grid2"><div><label class="xs mut">من</label><input class="inp n" type="date" id="rf" value="${u.rfrom || ''}"></div><div><label class="xs mut">إلى</label><input class="inp n" type="date" id="rt" value="${u.rto || ''}"></div></div></div>
+        <div class="grid2"><div><label class="xs mut">من</label><input class="inp n dmy" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" dir="ltr" autocomplete="off" id="rf" value="${u.rfrom || ''}"></div><div><label class="xs mut">إلى</label><input class="inp n dmy" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" dir="ltr" autocomplete="off" id="rt" value="${u.rto || ''}"></div></div></div>
       <button class="btn pri blk" id="rgo">عرض الكشف</button></div><div id="rout"></div>`;
   },
   bind(v) {

@@ -140,9 +140,9 @@ FIT.removeLinkedIncome = ref => { for (const k of Object.keys(FIT.allDocs())) if
 // جدول الأقساط الشهرية: يوزّع المدفوع بالترتيب على الأشهر
 FIT.sched = it => {
   const n = it.months | 0; if (n < 1 || !it.start) return null;
-  const total = it.total || 0, base = Math.round(total / n); let left = FIT.paid(it); const today = FIT.today(); const rows = [];
+  const total = it.total || 0, base = it.monthly > 0 ? Math.min(it.monthly, total) : Math.round(total / n); let left = FIT.paid(it); const today = FIT.today(); const rows = [];
   for (let i = 0; i < n; i++) {
-    const amt = i === n - 1 ? total - base * (n - 1) : base, take = Math.min(amt, Math.max(0, left)); left -= take;
+    const amt = i === n - 1 ? Math.max(0, total - base * (n - 1)) : base, take = Math.min(amt, Math.max(0, left)); left -= take;
     const due = FIT.dueDate(it.start, i), st = take >= amt - 0.5 ? 'paid' : due < today ? 'late' : take > 0 ? 'part' : 'wait';
     rows.push({ i: i + 1, due, amt, paid: take, rem: amt - take, st: take > 0 && take < amt - 0.5 && due < today ? 'late' : st });
   }

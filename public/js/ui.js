@@ -143,4 +143,22 @@ F.fabMenu = () => {
   sh.onclick = e => { const b = e.target.closest('[data-fa]'); if (!b) return; const a = b.dataset.fa; F.closeSheet(true);
     if (a === 'exp') F.openExp(); else if (a === 'photo') F.openReceipt(); else if (a === 'text') F.openQuick(); else if (a === 'inc') F.openInc(); else if (a === 'pay') F.openPayPicker(); else F.openItem(a); };
 };
+
+/* ---------- حقل التاريخ: يوم/شهر/سنة بالأرقام ---------- */
+F.dmy = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+F.dmyParse = t => { const d = String(t || '').replace(/[^\d]/g, ''); if (d.length !== 8) return ''; const dd = +d.slice(0, 2), mm = +d.slice(2, 4), yy = +d.slice(4); if (yy < 2000 || yy > 2100 || mm < 1 || mm > 12 || dd < 1) return ''; const dt = new Date(yy, mm - 1, dd); if (dt.getMonth() !== mm - 1 || dt.getDate() !== dd) return ''; return yy + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0'); };
+const nativeVal = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+function upgradeDmy(el) {
+  if (el._dmy) return; el._dmy = 1;
+  const init = nativeVal.get.call(el); if (/^\d{4}-\d{2}-\d{2}$/.test(init)) nativeVal.set.call(el, F.dmy(init));
+  Object.defineProperty(el, 'value', {
+    get() { let iso = F.dmyParse(nativeVal.get.call(el)); const mx = el.getAttribute('data-max'); if (iso && mx && iso > mx) iso = mx; return iso; },
+    set(v) { nativeVal.set.call(el, /^\d{4}-\d{2}-\d{2}$/.test(v) ? F.dmy(v) : (v || '')); }
+  });
+  el.addEventListener('input', () => { const raw = nativeVal.get.call(el), d = raw.replace(/[^\d]/g, '').slice(0, 8); let o = d.slice(0, 2); if (d.length > 2) o += '/' + d.slice(2, 4); if (d.length > 4) o += '/' + d.slice(4); if (o !== raw) nativeVal.set.call(el, o); if (d.length === 8 && F.dmyParse(o)) el.dispatchEvent(new Event('change', { bubbles: true })); });
+  el.addEventListener('blur', () => { const raw = nativeVal.get.call(el); if (raw && !F.dmyParse(raw)) { el.classList.add('bad'); F.toast && F.toast('التاريخ غلط. اكتبه يوم/شهر/سنة مثل 25/01/2027'); nativeVal.set.call(el, ''); setTimeout(() => el.classList.remove('bad'), 1500); } });
+}
+const scanDmy = root => { (root.querySelectorAll ? root.querySelectorAll('input.dmy') : []).forEach(upgradeDmy); };
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches && n.matches('input.dmy')) upgradeDmy(n); scanDmy(n); } }))).observe(document.documentElement, { childList: true, subtree: true });
+scanDmy(document);
 })();
