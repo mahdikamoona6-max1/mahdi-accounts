@@ -41,7 +41,7 @@ F.pages.home = {
         <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm pri grow" data-add="${k}">+ ${K[k].add}</button><button class="btn sm grow" data-payk="${k}">${K[k].pay}</button>${aiBtn(k)}</div></div>`;
     };
     const open = F.items('debt').concat(F.items('inst')).filter(x => F.remain(x) > 0).map(it => ({ it, nd: F.nextDue(it) })).filter(x => x.nd).sort((x, y) => x.nd.due < y.nd.due ? -1 : 1), nx = open[0];
-    const rt = F.rate(), dU = t.debt.u.remain, dR = t.debt.remain + dU * rt, dP = t.debt.paid + t.debt.u.paid * rt, dT = t.debt.total + t.debt.u.total * rt, pp = dT ? Math.min(100, Math.round(dP / dT * 100)) : 0;
+    const rt = F.rate(), dU = t.debt.u.remain + t.inst.u.remain, dR = t.debt.remain + dU * rt, dP = t.debt.paid + (t.debt.u.paid + t.inst.u.paid) * rt, dT = t.debt.total + (t.debt.u.total + t.inst.u.total) * rt, pp = dT ? Math.min(100, Math.round(dP / dT * 100)) : 0;
     const hero = M(dR) + ' <small>د.ع</small>';
     const heroU = dU ? '<div class="ov-u"><span class="usdc">منها $' + fmt(dU) + ' × ' + fmt(rt) + '</span></div>' : '';
     return `${hdr(esc(cfg.name), 'حساباتي', `<span class="sy ${F.sync.state}"></span><button class="ibtn" data-a="alerts" aria-label="تنبيهات">🔔${al.length + ba.length ? `<span class="dot">${al.length + ba.length}</span>` : ''}</button>`)}
