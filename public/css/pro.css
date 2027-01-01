@@ -83,3 +83,4 @@ h3{letter-spacing:.2px}
 .stat{padding:12px 14px;gap:2px}.st-v{font-size:1.1rem}
 .hdr .rfr{width:36px;height:36px;font-size:15px;opacity:.7}.hdr .thm:not(.rfr){width:40px;height:40px}
 .btn.sm{padding:10px 14px;flex-shrink:0}.btn.sm.grow{flex-shrink:1;min-width:max-content}
+.s0{background:rgba(255,255,255,.1)}.ov-split{direction:rtl}

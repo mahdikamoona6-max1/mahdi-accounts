@@ -41,13 +41,13 @@ F.pages.home = {
         <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm pri grow" data-add="${k}">+ ${K[k].add}</button><button class="btn sm grow" data-payk="${k}">${K[k].pay}</button>${aiBtn(k)}</div></div>`;
     };
     const open = F.items('debt').concat(F.items('inst')).filter(x => F.remain(x) > 0).map(it => ({ it, nd: F.nextDue(it) })).filter(x => x.nd).sort((x, y) => x.nd.due < y.nd.due ? -1 : 1), nx = open[0];
-    const dv = t.debt.remain + t.debt.u.remain * 0, nI = t.inst.remain, nD = t.debt.remain, spl = nI + nD, pI = spl ? Math.round(nI / spl * 100) : 0;
-    const hero = t.debt_all || !t.debt_all_u ? M(t.debt_all) + ' <small>د.ع</small>' : '';
-    const heroU = t.debt_all_u ? (t.debt_all ? '<div class="ov-u"><span class="usdc">+ $' + fmt(t.debt_all_u) + '</span></div>' : '<span class="usdc">$' + fmt(t.debt_all_u) + '</span>') : '';
+    const dR = t.debt.remain, dU = t.debt.u.remain, dP = t.debt.paid, dT = t.debt.total, pp = dT ? Math.min(100, Math.round(dP / dT * 100)) : 0;
+    const hero = dR || !dU ? M(dR) + ' <small>د.ع</small>' : '';
+    const heroU = dU ? (dR ? '<div class="ov-u"><span class="usdc">+ $' + fmt(dU) + '</span></div>' : '<span class="usdc">$' + fmt(dU) + '</span>') : '';
     return `${hdr(esc(cfg.name), 'حساباتي', `<span class="sy ${F.sync.state}"></span><button class="ibtn" data-a="alerts" aria-label="تنبيهات">🔔${al.length + ba.length ? `<span class="dot">${al.length + ba.length}</span>` : ''}</button>`)}
-    <section class="card ov"><div class="ov-top"><div><div class="ov-l">إجمالي الالتزامات عليك</div><div class="ov-n">${hero}${heroU}</div></div><button class="ov-pill" data-dt="debt_all">التفاصيل ‹</button></div>
-      <div class="ov-split" aria-hidden="true"><i class="s1" style="width:${spl ? 100 - pI : 50}%"></i><i class="s2" style="width:${spl ? pI : 50}%"></i></div>
-      <div class="ov-leg"><span><i class="s1"></i>ديون <b>${M(nD)}</b></span><span><i class="s2"></i>أقساط <b>${M(nI)}</b></span></div></section>
+    <section class="card ov"><div class="ov-top"><div><div class="ov-l">إجمالي الديون عليك</div><div class="ov-n">${hero}${heroU}</div></div><button class="ov-pill" data-dt="debt">التفاصيل ‹</button></div>
+      <div class="ov-split" aria-hidden="true"><i class="s1" style="width:${pp}%"></i><i class="s0" style="width:${100 - pp}%"></i></div>
+      <div class="ov-leg"><span><i class="s1"></i>مسدد <b>${M(dP)}</b></span><span><i class="s0"></i>متبقي <b>${M(dR)}</b></span><span>${pp}%</span></div></section>
     <div class="stats">
       <button class="stat" data-dt="inst"><span class="st-i">🗓️</span><span class="st-l">أقساط متبقية</span><b class="st-v">${TU(t.inst.remain, t.inst.u.remain)}</b><span class="st-s">${t.inst.n} مفتوح</span></button>
       <button class="stat" data-dt="recv"><span class="st-i">🤲</span><span class="st-l">الي اطلبهم</span><b class="st-v">${TU(t.recv.remain, t.recv.u.remain)}</b><span class="st-s">${t.recv.n} عند الناس</span></button>
