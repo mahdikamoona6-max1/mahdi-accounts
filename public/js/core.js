@@ -160,7 +160,7 @@ FIT.nextDue = it => { // أقرب موعد غير مسدد
 FIT.lateRows = it => { const s = FIT.sched(it); return s ? s.filter(r => r.st === 'late') : []; };
 FIT.isUsd = it => !!it && it.cur === 'USD';
 FIT.cfmt = (it, n) => (FIT.isUsd(it) ? '$' : '') + FIT.iqd(n);
-FIT.rate = () => FIT.cfg().rate || 1500;
+FIT.rate = () => FIT.cfg().rate || 1700;
 FIT.pRate = (it, p) => FIT.isUsd(it) ? ((p && p.rate) || it.rate || FIT.rate()) : 1;
 FIT.totals = () => {
   const o = {}, agg = a => ({ remain: FIT.sum(a, FIT.remain), paid: FIT.sum(a, FIT.paid), total: FIT.sum(a, x => x.total || 0) });
